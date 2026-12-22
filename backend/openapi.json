@@ -320,6 +320,137 @@
           "jugadorId"
         ]
       },
+      "ContinuidadPlantilla": {
+        "type": "object",
+        "properties": {
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "jugadorId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "apellidos": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dorsal": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "posicion": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "portero",
+                    "defensa",
+                    "centrocampista",
+                    "delantero",
+                    null
+                  ]
+                },
+                "ocupadoEn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Plantilla en la que ya tiene ficha propia la temporada indicada; null si puede seguir",
+                  "example": "Juvenil A"
+                }
+              },
+              "required": [
+                "jugadorId",
+                "nombre",
+                "apellidos",
+                "dorsal",
+                "posicion",
+                "ocupadoEn"
+              ]
+            },
+            "description": "Los activos con ficha propia, por dorsal y nombre"
+          },
+          "cuerpoTecnico": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "jugadorId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "cargo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "jugadorId",
+                "nombre",
+                "cargo"
+              ]
+            }
+          },
+          "accesos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "usuarioId": {
+                  "type": "string"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "rol": {
+                  "type": "string",
+                  "enum": [
+                    "admin",
+                    "entrenador",
+                    "delegado",
+                    "jugador"
+                  ]
+                },
+                "jugadorId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Si además es jugador de la plantilla: solo se copia si sigue"
+                }
+              },
+              "required": [
+                "usuarioId",
+                "nombre",
+                "rol",
+                "jugadorId"
+              ]
+            },
+            "description": "Los miembros con un rol distinto de jugador"
+          }
+        },
+        "required": [
+          "jugadores",
+          "cuerpoTecnico",
+          "accesos"
+        ]
+      },
       "JugadorPlantilla": {
         "type": "object",
         "properties": {
@@ -4883,7 +5014,7 @@
           "Plantillas"
         ],
         "summary": "Crear una plantilla",
-        "description": "Solo los administradores del club. Para la temporada siguiente, indica la plantilla anterior (del mismo club y de una temporada anterior): su catálogo de multas se copia; si no hay anterior, se crea el catálogo por defecto.",
+        "description": "Solo los administradores del club. Para la temporada siguiente, indica la plantilla anterior (del mismo club y de una temporada anterior): su configuración y su catálogo de multas se copian; si no hay anterior, se crea el catálogo por defecto. Con `copiar` pasan también las personas (GH-63). Todo o nada.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4961,6 +5092,30 @@
                     },
                     "maxItems": 80,
                     "description": "Jugadores con ficha propia desde el principio (de la ficha de la federación, GH-197): del club o nuevos. Si alguno ya tiene ficha propia esa temporada, no se crea nada."
+                  },
+                  "copiar": {
+                    "type": "object",
+                    "properties": {
+                      "jugadores": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 80,
+                        "default": [],
+                        "description": "Los que siguen, de los activos con ficha propia en la anterior: con su dorsal, su posición y, si tienen cuenta, su acceso. No se admite junto con `jugadores`."
+                      },
+                      "cuerpoTecnico": {
+                        "type": "boolean",
+                        "description": "El cuerpo técnico con su cargo y los roles de administrador, entrenador y delegado"
+                      }
+                    },
+                    "required": [
+                      "cuerpoTecnico"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Qué se copia de la plantilla anterior (GH-63)"
                   }
                 },
                 "required": [
@@ -5026,6 +5181,88 @@
           },
           "409": {
             "description": "Ya existe una plantilla con ese nombre en la temporada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plantillas/{id}/continuidad": {
+      "get": {
+        "tags": [
+          "Plantillas"
+        ],
+        "summary": "Qué se puede llevar a la temporada siguiente",
+        "description": "Admin. Los jugadores, el cuerpo técnico y los accesos de la plantilla que se pueden copiar al crear la de otra temporada con `POST /plantillas` y `copiar` (GH-63).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}$",
+              "example": "2026-27"
+            },
+            "required": true,
+            "name": "temporada",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lo que se puede copiar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContinuidadPlantilla"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos no válidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe",
             "content": {
               "application/json": {
                 "schema": {

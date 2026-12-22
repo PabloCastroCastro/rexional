@@ -855,7 +855,7 @@ export interface paths {
         put?: never;
         /**
          * Crear una plantilla
-         * @description Solo los administradores del club. Para la temporada siguiente, indica la plantilla anterior (del mismo club y de una temporada anterior): su catálogo de multas se copia; si no hay anterior, se crea el catálogo por defecto.
+         * @description Solo los administradores del club. Para la temporada siguiente, indica la plantilla anterior (del mismo club y de una temporada anterior): su configuración y su catálogo de multas se copian; si no hay anterior, se crea el catálogo por defecto. Con `copiar` pasan también las personas (GH-63). Todo o nada.
          */
         post: {
             parameters: {
@@ -883,6 +883,16 @@ export interface paths {
                             nombre: string;
                             apellidos?: string | null;
                         })[];
+                        /** @description Qué se copia de la plantilla anterior (GH-63) */
+                        copiar?: {
+                            /**
+                             * @description Los que siguen, de los activos con ficha propia en la anterior: con su dorsal, su posición y, si tienen cuenta, su acceso. No se admite junto con `jugadores`.
+                             * @default []
+                             */
+                            jugadores?: string[];
+                            /** @description El cuerpo técnico con su cargo y los roles de administrador, entrenador y delegado */
+                            cuerpoTecnico: boolean;
+                        };
                     };
                 };
             };
@@ -943,6 +953,85 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plantillas/{id}/continuidad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qué se puede llevar a la temporada siguiente
+         * @description Admin. Los jugadores, el cuerpo técnico y los accesos de la plantilla que se pueden copiar al crear la de otra temporada con `POST /plantillas` y `copiar` (GH-63).
+         */
+        get: {
+            parameters: {
+                query: {
+                    temporada: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lo que se puede copiar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContinuidadPlantilla"];
+                    };
+                };
+                /** @description Datos no válidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Sin sesión */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Sin permiso */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9844,6 +9933,41 @@ export interface components {
              * @description Jugador vinculado al usuario si tiene ficha (activa o de baja) en esta plantilla; si no, null
              */
             jugadorId: string | null;
+        };
+        ContinuidadPlantilla: {
+            /** @description Los activos con ficha propia, por dorsal y nombre */
+            jugadores: {
+                /** Format: uuid */
+                jugadorId: string;
+                nombre: string;
+                apellidos: string | null;
+                dorsal: number | null;
+                /** @enum {string|null} */
+                posicion: "portero" | "defensa" | "centrocampista" | "delantero" | null;
+                /**
+                 * @description Plantilla en la que ya tiene ficha propia la temporada indicada; null si puede seguir
+                 * @example Juvenil A
+                 */
+                ocupadoEn: string | null;
+            }[];
+            cuerpoTecnico: {
+                /** Format: uuid */
+                jugadorId: string;
+                nombre: string;
+                cargo: string | null;
+            }[];
+            /** @description Los miembros con un rol distinto de jugador */
+            accesos: {
+                usuarioId: string;
+                nombre: string;
+                /** @enum {string} */
+                rol: "admin" | "entrenador" | "delegado" | "jugador";
+                /**
+                 * Format: uuid
+                 * @description Si además es jugador de la plantilla: solo se copia si sigue
+                 */
+                jugadorId: string | null;
+            }[];
         };
         JugadorPlantilla: {
             /** Format: uuid */

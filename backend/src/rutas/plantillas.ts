@@ -1,5 +1,6 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
-import { and, asc, desc, eq, isNotNull, or } from 'drizzle-orm'
+import { and, asc, desc, eq, isNotNull, ne, or, sql } from 'drizzle-orm'
+import { comprobarQueSiguen, copiarDorsales, copiarPersonas } from '../cambioTemporada.js'
 import { crearCatalogo } from '../catalogoMultas.js'
 import { db } from '../db/cliente.js'
 import {
@@ -9,6 +10,7 @@ import {
   jugadores,
   membresias,
   plantillas,
+  user,
 } from '../db/schema/index.js'
 import { ErrorApi, EsquemaError, validacionFallida } from '../errores.js'
 import { borrarCarpeta, carpetaDePlantilla } from '../medios/almacen.js'
@@ -16,6 +18,7 @@ import { type EnvPlantilla, type Rol, requireRol, requireSesion } from '../permi
 import { EsquemaTemporada, EsquemaTexto, EsquemaUuid, restriccionViolada } from '../validacion.js'
 import { urlEscudo } from './clubes.js'
 import { altaEnLote, EsquemaJugadoresLote, errorDeLote } from './fichaEquipo.js'
+import { EsquemaPosicion, nombreCompleto, porNombre } from './jugadores.js'
 
 // Plantillas: una categoría del club en una temporada (secciones 2.1 y 7). Todas sus rutas cuelgan de
 // /plantillas; al crearla, el club va en el cuerpo.
@@ -65,6 +68,43 @@ const EsquemaPlantillaConClub = EsquemaPlantilla.extend({
     colorSecundario: z.string(),
   }),
 }).openapi('PlantillaConClub')
+
+// Lo que se puede llevar a la temporada siguiente (GH-63)
+const EsquemaContinuidad = z
+  .object({
+    jugadores: z
+      .array(
+        z.object({
+          jugadorId: z.uuid(),
+          nombre: z.string(),
+          apellidos: z.string().nullable(),
+          dorsal: z.int().nullable(),
+          posicion: EsquemaPosicion.nullable(),
+          ocupadoEn: z.string().nullable().openapi({
+            description:
+              'Plantilla en la que ya tiene ficha propia la temporada indicada; null si puede seguir',
+            example: 'Juvenil A',
+          }),
+        }),
+      )
+      .openapi({ description: 'Los activos con ficha propia, por dorsal y nombre' }),
+    cuerpoTecnico: z.array(
+      z.object({ jugadorId: z.uuid(), nombre: z.string(), cargo: z.string().nullable() }),
+    ),
+    accesos: z
+      .array(
+        z.object({
+          usuarioId: z.string(),
+          nombre: z.string(),
+          rol: z.enum(ROLES),
+          jugadorId: z.uuid().nullable().openapi({
+            description: 'Si además es jugador de la plantilla: solo se copia si sigue',
+          }),
+        }),
+      )
+      .openapi({ description: 'Los miembros con un rol distinto de jugador' }),
+  })
+  .openapi('ContinuidadPlantilla')
 
 const json = <T extends z.ZodType>(schema: T, description: string) => ({
   description,
@@ -207,7 +247,7 @@ export const rutasPlantillas = () =>
         tags: ['Plantillas'],
         summary: 'Crear una plantilla',
         description:
-          'Solo los administradores del club. Para la temporada siguiente, indica la plantilla anterior (del mismo club y de una temporada anterior): su catálogo de multas se copia; si no hay anterior, se crea el catálogo por defecto.',
+          'Solo los administradores del club. Para la temporada siguiente, indica la plantilla anterior (del mismo club y de una temporada anterior): su configuración y su catálogo de multas se copian; si no hay anterior, se crea el catálogo por defecto. Con `copiar` pasan también las personas (GH-63). Todo o nada.',
         middleware: [requireSesion()] as const,
         request: {
           body: {
@@ -223,6 +263,27 @@ export const rutasPlantillas = () =>
                     description:
                       'Jugadores con ficha propia desde el principio (de la ficha de la federación, GH-197): del club o nuevos. Si alguno ya tiene ficha propia esa temporada, no se crea nada.',
                   }),
+                  copiar: z
+                    .object({
+                      jugadores: z
+                        .array(EsquemaUuid)
+                        .max(80, 'Como mucho 80 jugadores a la vez')
+                        .refine((lista) => new Set(lista).size === lista.length, {
+                          message: 'Hay un jugador repetido',
+                        })
+                        .default([])
+                        .openapi({
+                          description:
+                            'Los que siguen, de los activos con ficha propia en la anterior: con su dorsal, su posición y, si tienen cuenta, su acceso. No se admite junto con `jugadores`.',
+                        }),
+                      cuerpoTecnico: z.boolean().openapi({
+                        description:
+                          'El cuerpo técnico con su cargo y los roles de administrador, entrenador y delegado',
+                      }),
+                    })
+                    .strict()
+                    .optional()
+                    .openapi({ description: 'Qué se copia de la plantilla anterior (GH-63)' }),
                 }),
               },
             },
@@ -236,8 +297,19 @@ export const rutasPlantillas = () =>
         },
       }),
       async (c) => {
-        const { jugadores, ...datos } = c.req.valid('json')
+        const { jugadores: lote = [], copiar, ...datos } = c.req.valid('json')
         const usuarioId = c.var.usuario.id
+        const anteriorId = datos.plantillaAnteriorId ?? null
+        if (copiar && !anteriorId) {
+          throw new ErrorApi(400, 'falta_plantilla_anterior', 'Indica la plantilla que continúa')
+        }
+        if (copiar?.jugadores.length && lote.length > 0) {
+          throw new ErrorApi(
+            400,
+            'jugadores_de_dos_sitios',
+            'Los jugadores salen de la ficha de la federación o de la plantilla anterior, no de las dos',
+          )
+        }
 
         const [club] = await db
           .select({ id: clubes.id, adminId: adminsClub.usuarioId })
@@ -256,18 +328,24 @@ export const rutasPlantillas = () =>
           )
         }
 
-        let multasActivas = true
-        let capitanesPaganDoble = false
-        if (datos.plantillaAnteriorId) {
+        // La configuración de la anterior; sin anterior, la de por defecto
+        let ajustes = {}
+        if (anteriorId) {
           const [anterior] = await db
             .select({
               clubId: plantillas.clubId,
               temporada: plantillas.temporada,
-              multasActivas: plantillas.multasActivas,
-              capitanesPaganDoble: plantillas.capitanesPaganDoble,
+              ajustes: {
+                multasActivas: plantillas.multasActivas,
+                capitanesPaganDoble: plantillas.capitanesPaganDoble,
+                horasLimiteRespuesta: plantillas.horasLimiteRespuesta,
+                amarillasCiclo: plantillas.amarillasCiclo,
+                partidosRoja: plantillas.partidosRoja,
+                partidosDobleAmarilla: plantillas.partidosDobleAmarilla,
+              },
             })
             .from(plantillas)
-            .where(eq(plantillas.id, datos.plantillaAnteriorId))
+            .where(eq(plantillas.id, anteriorId))
           if (
             !anterior ||
             anterior.clubId !== datos.clubId ||
@@ -279,39 +357,126 @@ export const rutasPlantillas = () =>
               'La plantilla anterior debe ser del mismo club y de una temporada anterior',
             )
           }
-          // Si la anterior no usaba multas, la nueva tampoco (los alevines siguen sin multas)
-          multasActivas = anterior.multasActivas
-          capitanesPaganDoble = anterior.capitanesPaganDoble
+          ajustes = anterior.ajustes
         }
 
         try {
-          // La plantilla, su catálogo de multas y sus jugadores, en la misma transacción
+          // La plantilla, su catálogo de multas y sus personas, en la misma transacción
           const plantilla = await db.transaction(async (tx) => {
             const [creada] = await tx
               .insert(plantillas)
               .values({
                 ...datos,
-                plantillaAnteriorId: datos.plantillaAnteriorId ?? null,
-                multasActivas,
-                capitanesPaganDoble,
+                ...ajustes,
+                plantillaAnteriorId: anteriorId,
                 creadoPor: usuarioId,
               })
               .returning(columnasPlantilla)
             if (!creada) throw new Error('No se pudo crear la plantilla')
-            await crearCatalogo(tx, creada.id, creada.plantillaAnteriorId)
-            if (jugadores?.length) await altaEnLote(tx, creada, jugadores)
+            await crearCatalogo(tx, creada.id, anteriorId)
+            if (copiar && anteriorId) await comprobarQueSiguen(tx, anteriorId, copiar.jugadores)
+            const siguen = await altaEnLote(tx, creada, [
+              ...lote,
+              ...(copiar?.jugadores ?? []).map((jugadorId) => ({ jugadorId })),
+            ])
+            if (copiar && anteriorId) {
+              if (copiar.jugadores.length > 0) await copiarDorsales(tx, creada.id, anteriorId)
+              await copiarPersonas(tx, creada, anteriorId, siguen, copiar.cuerpoTecnico)
+            }
             return creada
           })
-          return c.json(
-            { ...plantilla, rol: 'admin' as const, esAdminClub: true, jugadorId: null },
-            201,
-          )
+          const [propio] = await db
+            .select({ id: jugadores.id })
+            .from(jugadores)
+            .where(and(eq(jugadores.clubId, datos.clubId), eq(jugadores.usuarioId, usuarioId)))
+          const jugadorId = await fichaDelUsuario(plantilla.id, propio?.id ?? null)
+          return c.json({ ...plantilla, rol: 'admin' as const, esAdminClub: true, jugadorId }, 201)
         } catch (error) {
           if (restriccionViolada(error) === 'plantillas_nombre_unico') {
             throw plantillaDuplicada(datos.nombre, datos.temporada)
           }
           throw errorDeLote(error)
         }
+      },
+    )
+    .openapi(
+      createRoute({
+        method: 'get',
+        path: '/plantillas/{id}/continuidad',
+        tags: ['Plantillas'],
+        summary: 'Qué se puede llevar a la temporada siguiente',
+        description:
+          'Admin. Los jugadores, el cuerpo técnico y los accesos de la plantilla que se pueden copiar al crear la de otra temporada con `POST /plantillas` y `copiar` (GH-63).',
+        middleware: [requireRol('admin')] as const,
+        request: {
+          params: ParamPlantilla,
+          query: z.object({
+            temporada: EsquemaTemporada.openapi({ param: { name: 'temporada', in: 'query' } }),
+          }),
+        },
+        responses: {
+          200: json(EsquemaContinuidad, 'Lo que se puede copiar'),
+          400: json(EsquemaError, 'Datos no válidos'),
+          ...errores,
+        },
+      }),
+      async (c) => {
+        const { id, clubId } = c.var.plantilla
+        const { temporada } = c.req.valid('query')
+        const activas = await db
+          .select({
+            jugadorId: fichas.jugadorId,
+            nombre: jugadores.nombre,
+            apellidos: jugadores.apellidos,
+            completo: nombreCompleto,
+            dorsal: fichas.dorsal,
+            posicion: fichas.posicion,
+            tipo: fichas.tipo,
+            cargo: fichas.cargo,
+            ocupadoEn: sql<string | null>`(select p.nombre from fichas f
+              join plantillas p on p.id = f.plantilla_id
+              where f.jugador_id = ${jugadores.id} and f.temporada = ${temporada}
+              and f.tipo = 'propia')`,
+          })
+          .from(fichas)
+          .innerJoin(jugadores, eq(jugadores.id, fichas.jugadorId))
+          .where(
+            and(eq(fichas.plantillaId, id), eq(fichas.activo, true), ne(fichas.tipo, 'invitado')),
+          )
+          .orderBy(sql`${fichas.dorsal} asc nulls last`, ...porNombre, asc(jugadores.id))
+        const accesos = await db
+          .select({
+            usuarioId: user.id,
+            nombre: user.name,
+            rol: membresias.rol,
+            jugadorId: fichas.jugadorId,
+          })
+          .from(membresias)
+          .innerJoin(user, eq(user.id, membresias.usuarioId))
+          .leftJoin(jugadores, and(eq(jugadores.usuarioId, user.id), eq(jugadores.clubId, clubId)))
+          .leftJoin(
+            fichas,
+            and(
+              eq(fichas.plantillaId, id),
+              eq(fichas.jugadorId, jugadores.id),
+              eq(fichas.activo, true),
+              eq(fichas.tipo, 'propia'),
+            ),
+          )
+          .where(and(eq(membresias.plantillaId, id), ne(membresias.rol, 'jugador')))
+          .orderBy(asc(membresias.rol), asc(user.name), asc(user.id))
+        return c.json(
+          {
+            jugadores: activas
+              .filter((f) => f.tipo === 'propia')
+              .map(({ completo, tipo, cargo, ...j }) => j),
+            cuerpoTecnico: activas
+              .filter((f) => f.tipo === 'tecnico')
+              .map((f) => ({ jugadorId: f.jugadorId, nombre: f.completo, cargo: f.cargo })),
+            accesos,
+          },
+          200,
+        )
       },
     )
     .openapi(

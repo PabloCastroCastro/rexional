@@ -201,6 +201,7 @@ const MATRIZ: Ruta[] = [
   ['biblioteca', 'DELETE', '/clubes/{cid}/modelos-sesion/{otro}'],
 
   // Accesos
+  ['accesos', 'GET', '/plantillas/{id}/continuidad'],
   ['accesos', 'GET', '/plantillas/{id}/miembros'],
   ['accesos', 'PATCH', '/plantillas/{id}/miembros/{uid}'],
   ['accesos', 'DELETE', '/plantillas/{id}/miembros/{uid}'],
