@@ -23,7 +23,7 @@ type Club = {
   colorSecundario: string
 }
 
-const TIPOS_ESCUDO = ['image/png', 'image/webp']
+const TIPOS_ESCUDO = ['image/png', 'image/jpeg', 'image/webp']
 
 // El escudo va en un formulario y la API lo lee en streaming: fetch directo, sin el cliente tipado
 async function subirEscudo(clubId: string, archivo: File) {
@@ -101,7 +101,7 @@ function Escudo({ club }: { club: Club }) {
     if (!archivo) return
     setError(null)
     if (!TIPOS_ESCUDO.includes(archivo.type)) {
-      return setError('El escudo tiene que ser una imagen PNG o WebP')
+      return setError('El escudo tiene que ser una imagen PNG, JPG o WebP')
     }
     const maximo = limites.data?.maxEscudoBytes
     if (maximo && archivo.size > maximo) {
@@ -132,13 +132,13 @@ function Escudo({ club }: { club: Club }) {
         <p className={estilos.descripcion}>
           {elegido
             ? 'Así se verá. Guárdalo para que lo vean todas las plantillas.'
-            : `PNG o WebP${limites.data ? `, hasta ${textoMb(limites.data.maxEscudoBytes)}` : ''}. Mejor cuadrado y con fondo transparente.`}
+            : `PNG, JPG o WebP${limites.data ? `, hasta ${textoMb(limites.data.maxEscudoBytes)}` : ''}. Mejor PNG cuadrado y con fondo transparente.`}
         </p>
       </div>
       <input
         ref={entrada}
         type="file"
-        accept="image/png,image/webp"
+        accept="image/png,image/jpeg,image/webp"
         hidden
         aria-label="Escudo del club"
         onChange={(e) => {

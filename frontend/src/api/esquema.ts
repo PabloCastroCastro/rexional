@@ -664,7 +664,7 @@ export interface paths {
         };
         /**
          * Subir o cambiar el escudo del club
-         * @description Solo los administradores del club. Multipart, en el campo «archivo»: PNG o WebP (se comprueba el contenido, no la extensión), hasta MAX_ESCUDO_MB (2 MB por defecto). Se guarda como WebP de hasta 512 px por lado, sin recortar y sin metadatos; el anterior se borra.
+         * @description Solo los administradores del club. Multipart, en el campo «archivo»: PNG, JPEG o WebP (se comprueba el contenido, no la extensión), hasta MAX_ESCUDO_MB (2 MB por defecto). Se guarda como WebP de hasta 512 px por lado, sin recortar y sin metadatos; el anterior se borra.
          */
         put: {
             parameters: {

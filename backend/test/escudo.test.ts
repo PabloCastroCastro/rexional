@@ -9,7 +9,7 @@ import { clubes, membresias, user } from '../src/db/schema/index.js'
 import { absoluta } from '../src/medios/almacen.js'
 import { crearUsuario, iniciarSesion, ORIGEN } from './utilidades.js'
 
-// Escudo del club (GH-28): solo PNG o WebP, hasta 2 MB (el límite por defecto), guardado como WebP
+// Escudo del club (GH-28, GH-225): PNG, JPEG o WebP, hasta 2 MB (el límite por defecto), guardado como WebP
 // de hasta 512 px. Lo cambian los administradores del club y lo ve cualquier miembro.
 
 const app = crearApp()
@@ -140,10 +140,36 @@ describe('subir el escudo', () => {
     ids.url = escudo
   })
 
-  it('solo PNG o WebP, por su contenido y no por el nombre', async () => {
+  it('un JPG también se guarda como WebP, aunque el nombre diga otra cosa', async () => {
+    for (const nombre of ['escudo.jpg', 'escudo.png']) {
+      const res = await subir(await imagen('jpeg'), nombre)
+      expect(res.status, nombre).toBe(200)
+      expect(
+        await sharp(readFileSync(absoluta((await rutaGuardada()) ?? ''))).metadata(),
+      ).toMatchObject({ format: 'webp', width: 512, height: 307 })
+      ids.url = (await res.json()).escudo
+    }
+  })
+
+  it('un JPG girado en el EXIF se guarda derecho', async () => {
+    const girado = await sharp(await imagen('jpeg'))
+      .withMetadata({ orientation: 6 })
+      .toBuffer()
+    const res = await subir(girado, 'girado.jpg')
+    expect(res.status).toBe(200)
+    const datos = await sharp(readFileSync(absoluta((await rutaGuardada()) ?? ''))).metadata()
+    expect(datos).toMatchObject({ width: 307, height: 512 })
+    expect(datos.orientation).toBeUndefined()
+    ids.url = (await res.json()).escudo
+  })
+
+  it('solo PNG, JPEG o WebP, por su contenido y no por el nombre', async () => {
+    const gif = await sharp(await imagen('png'))
+      .gif()
+      .toBuffer()
     for (const [contenido, nombre] of [
-      [await imagen('jpeg'), 'escudo.jpg'],
-      [await imagen('jpeg'), 'escudo.png'],
+      [gif, 'escudo.gif'],
+      [gif, 'escudo.jpg'],
       [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'), 'escudo.svg'],
       [Buffer.from('esto no es una imagen, aunque se llame .png'), 'escudo.png'],
     ] as const) {
@@ -158,6 +184,17 @@ describe('subir el escudo', () => {
     const res = await subir(Buffer.concat([cabecera, randomBytes(2000)]), 'roto.png')
     expect(res.status).toBe(415)
     expect((await res.json()).error.mensaje).toBe('El escudo está dañado o no se puede leer')
+  })
+
+  it('una imagen cortada a medias no se guarda', async () => {
+    const antes = await rutaGuardada()
+    for (const formato of ['jpeg', 'png', 'webp'] as const) {
+      const entera = await imagen(formato)
+      const res = await subir(entera.subarray(0, Math.floor(entera.length / 2)), 'cortada')
+      expect(res.status, formato).toBe(415)
+      expect((await res.json()).error.mensaje).toBe('El escudo está dañado o no se puede leer')
+    }
+    expect(await rutaGuardada()).toBe(antes)
   })
 
   it('hasta 2 MB', async () => {

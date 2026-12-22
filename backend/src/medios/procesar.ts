@@ -18,8 +18,9 @@ const LADO_FOTO = 1920
 const LADO_MINIATURA = 480
 const LADO_ESCUDO = 512
 
-// Errores de sharp con una imagen dañada o que no es lo que dice ser
-const IMAGEN_ILEGIBLE = /unsupported image format|Input (file|buffer) (contains|has corrupt)/i
+// Errores de sharp con una imagen dañada, cortada a medias o que no es lo que dice ser
+const IMAGEN_ILEGIBLE =
+  /unsupported image format|Input (file|buffer) (contains|has corrupt)|VipsJpeg:|libpng read error/i
 
 const miniaturaDe = (entrada: string | Buffer, salida: string) =>
   sharp(entrada)
@@ -34,7 +35,7 @@ const miniaturaDe = (entrada: string | Buffer, salida: string) =>
     .toFile(absoluta(salida))
 
 // Escudo del club (GH-28): WebP de hasta 512 px por lado, sin recortar, con su transparencia y sin
-// metadatos
+// metadatos. Un JPG puede traer el giro en el EXIF: se aplica antes de perderlo (GH-225)
 export async function procesarEscudo(temporal: string, carpeta: string) {
   const archivo = nueva(carpeta, 'webp')
   try {
@@ -43,6 +44,7 @@ export async function procesarEscudo(temporal: string, carpeta: string) {
     await unlink(temporal)
     await mkdir(absoluta(carpeta), { recursive: true })
     await sharp(original)
+      .rotate()
       .resize({ width: LADO_ESCUDO, height: LADO_ESCUDO, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 90, alphaQuality: 100 })
       .toFile(absoluta(archivo))
