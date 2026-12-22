@@ -107,7 +107,7 @@ Renovación automática con un cron semanal de root (`sudo crontab -e`):
 
 1. Actualiza el código: `develop` en pruebas; el tag en producción.
 2. En producción, antes de nada, hace una copia de seguridad de la base de datos (salvo en el primer despliegue, en el que aún no hay base de datos).
-3. Compila las imágenes (en la Raspberry tarda unos minutos), levanta los servicios y espera a que estén sanos. El backend aplica las migraciones al arrancar.
+3. Descarga los parches de las imágenes base, compila las de la aplicación (en la Raspberry tarda unos minutos), levanta los servicios y espera a que estén sanos. El backend aplica las migraciones al arrancar.
 4. Comprueba `/api/health` por HTTPS.
 5. Apunta el despliegue, bien o mal, en `/opt/vestuario/deploys.log`.
 

@@ -65,6 +65,19 @@ Los trabajos llaman a estos scripts de npm. Los marcados como opcionales solo se
 
 Antes de subir cambios, ejecuta `npm run format` y `npm run lint` en el proyecto que hayas tocado.
 
+## Actualizaciones de dependencias
+
+Dependabot (`.github/dependabot.yml`) abre pull requests contra `develop` el día 1 de cada mes:
+
+- **Menores y parches**, agrupados: una pull request para el backend, otra para el frontend, otra para las imágenes base, otra para PostgreSQL y otra para las acciones de GitHub. Si pasa la CI, se mergea.
+- **Versiones mayores**, cada una en la suya: antes de mergear, leer las notas de la versión.
+- **Seguridad**: llegan cuando salen, sin esperar al mes.
+
+Las imágenes base van fijadas a la versión menor (`node:24.24-alpine`); sus parches se descargan en cada despliegue. Dos cambios se hacen a mano:
+
+- **Node, versión mayor**: a la vez en los tres `Dockerfile`, en `node-version` de la CI y en `@types/node`.
+- **PostgreSQL, versión mayor**: exige migrar los datos ([docs/operacion.md](docs/operacion.md), apartado 4).
+
 ## Versiones
 
 Versionado semántico con tags `vMAYOR.MENOR.PARCHE` y release en GitHub con notas generadas.

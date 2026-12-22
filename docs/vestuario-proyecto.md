@@ -1778,11 +1778,12 @@ Casi todo está hecho desde GH-4: logs en JSON con pino (`backend/src/logger.ts`
 **Título:** Mantenimiento y actualizaciones
 **Etiquetas:** feature, infra, seguridad
 
-Las imágenes base ya tienen fijada la versión mayor (`node:24-alpine`, `postgres:18-alpine`, `nginx-unprivileged:1.30-alpine`).
+Las imágenes base solo tenían fijada la versión mayor, y nadie avisaba de las versiones nuevas.
 
 **Criterios de aceptación**
-- [ ] Dependabot para npm (los tres proyectos), imágenes Docker y GitHub Actions, con pull requests agrupadas contra `develop`
-- [ ] Decidido y aplicado el nivel de fijación de las imágenes base (versión menor o digest), de modo que Dependabot proponga las actualizaciones
+- [ ] Dependabot mensual para npm (backend y frontend), imágenes Docker, Compose y GitHub Actions, contra `develop`: menores y parches agrupados, cada versión mayor en su pull request; los de seguridad, cuando salen
+- [ ] Imágenes base fijadas a la versión menor, de modo que Dependabot proponga las actualizaciones; los parches llegan en cada despliegue
+- [ ] Actualizadas las dependencias con avisos de seguridad que tienen arreglo directo
 - [ ] Procedimiento documentado para actualizar PostgreSQL de versión mayor
 
 #### GH-120

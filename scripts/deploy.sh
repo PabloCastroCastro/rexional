@@ -63,7 +63,9 @@ main() {
   echo "$anterior → $(git rev-parse --short HEAD) ($ref)"
 
   echo "== Imágenes y servicios"
-  "${compose[@]}" up -d --build --wait --wait-timeout 300 --remove-orphans
+  # --pull: con la versión menor fijada, los parches de las imágenes base llegan en cada despliegue
+  "${compose[@]}" build --pull
+  "${compose[@]}" up -d --wait --wait-timeout 300 --remove-orphans
   # La red por defecto de antes de GH-55, si queda: ya no la usa nadie
   docker network rm "${proyecto}_default" >/dev/null 2>&1 || true
 

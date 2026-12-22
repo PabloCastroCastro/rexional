@@ -6,17 +6,8 @@
 
 import { spawnSync } from 'node:child_process'
 
-const EXCEPCIONES = [
-  {
-    id: 'GHSA-fc5q-39xc-vjpf',
-    paquete: 'picomatch',
-    motivo:
-      'ReDoS con extglobs. Sin versión corregida (afecta a todas, también la 4.0.7). Solo llega a ' +
-      'producción por vitest, dependencia opcional (peer) de better-auth y herramienta de tests; la app ' +
-      'no construye globs con datos del usuario.',
-    revisar: '2026-12-31',
-  },
-]
+// { id: 'GHSA-…', paquete, motivo, revisar: 'AAAA-MM-DD' }
+const EXCEPCIONES = []
 
 const GRAVES = new Set(['high', 'critical'])
 

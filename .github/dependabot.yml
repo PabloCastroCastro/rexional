@@ -1,0 +1,87 @@
+# Actualizaciones de dependencias (GH-48). Una vez al mes, los cambios menores y parches juntos en una
+# pull request por proyecto, contra develop; las versiones mayores, cada una en la suya. Los avisos de
+# seguridad no esperan: GitHub abre su pull request cuando salen. Cómo tratarlas: CONTRIBUTING.md.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /backend
+    schedule:
+      interval: monthly
+      time: "08:00"
+      timezone: Europe/Madrid
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      backend:
+        update-types: [minor, patch]
+    ignore:
+      # Los tipos van con la versión de Node de las imágenes
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: monthly
+      time: "08:00"
+      timezone: Europe/Madrid
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      frontend:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # Imágenes base de los Dockerfile, fijadas a la versión menor
+  - package-ecosystem: docker
+    directories: [/backend, /frontend, /proxy]
+    schedule:
+      interval: monthly
+      time: "08:00"
+      timezone: Europe/Madrid
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      imagenes:
+        update-types: [minor, patch]
+    ignore:
+      # Node cambia de versión mayor a mano: a la vez en las imágenes, la CI y @types/node
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+
+  # PostgreSQL, en los docker-compose
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+      time: "08:00"
+      timezone: Europe/Madrid
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      compose:
+        update-types: [minor, patch]
+    ignore:
+      # La versión mayor exige migrar los datos: docs/operacion.md, apartado 4
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      time: "08:00"
+      timezone: Europe/Madrid
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      acciones:
+        patterns: ["*"]

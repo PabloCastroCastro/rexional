@@ -22,7 +22,7 @@ x-endurecido: &endurecido
 
 services:
   db:
-    image: postgres:18-alpine
+    image: postgres:18.7-alpine
     restart: unless-stopped
     <<: *endurecido
     # Directamente como postgres (sin pasar por root): sin capacidades no podría cambiar de usuario.

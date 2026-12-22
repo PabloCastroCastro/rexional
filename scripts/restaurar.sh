@@ -57,9 +57,13 @@ main() {
   registro "Base de datos restaurada"
 
   if [[ -n "$subidas" ]]; then
+    # La misma imagen que ya usa la base de datos: no hay que descargar otra
+    local imagen
+    imagen=$(docker inspect --format '{{.Config.Image}}' "vestuario-$entorno-db-1") ||
+      error "No se encuentra el contenedor de la base de datos de $entorno"
     docker run --rm --user "$(id -u):$(id -g)" --entrypoint cp \
       -v "$(readlink -f "$subidas"):/origen:ro" -v "vestuario-${entorno}_uploads:/destino" \
-      postgres:18-alpine -a /origen/. /destino/
+      "$imagen" -a /origen/. /destino/
     registro "Subidas restauradas desde $subidas"
   fi
 
