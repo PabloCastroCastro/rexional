@@ -40,6 +40,13 @@ updates:
         update-types: ["version-update:semver-major"]
       # Parado en la 2.5: CONTRIBUTING.md
       - dependency-name: "@biomejs/biome"
+      # Esperan a otros paquetes: CONTRIBUTING.md
+      - dependency-name: jsdom
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@vite-pwa/assets-generator"
+        update-types: ["version-update:semver-major"]
 
   # Imágenes base de los Dockerfile, fijadas a la versión menor
   - package-ecosystem: docker
@@ -58,6 +65,9 @@ updates:
       # Node cambia de versión mayor a mano: a la vez en las imágenes, la CI y @types/node
       - dependency-name: node
         update-types: ["version-update:semver-major"]
+      # La 1.31 es la rama de desarrollo de nginx; la estable es la 1.30
+      - dependency-name: nginxinc/nginx-unprivileged
+        versions: [">=1.31, <1.32"]
 
   # PostgreSQL, en los docker-compose
   - package-ecosystem: docker-compose

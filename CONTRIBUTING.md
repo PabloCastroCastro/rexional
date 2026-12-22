@@ -79,6 +79,14 @@ Las imágenes base van fijadas a la versión menor (`node:24.24-alpine`); sus pa
 - **PostgreSQL, versión mayor**: exige migrar los datos ([docs/operacion.md](docs/operacion.md), apartado 4).
 - **Biome**: parado en la 2.5.14, porque el Control inteligente de aplicaciones de Windows bloquea el programa de la 2.6 y no se podría pasar el lint en local (diciembre de 2026). Al subirlo hay que quitarlo de `ignore` en `dependabot.yml`, aplicar el formato nuevo y desactivar dos reglas: `useMathMinMax`, que propone `Math.max` para comparar fechas en texto y daría `NaN`, y `noDescendingSpecificity`, porque reordenar los estilos puede cambiar las pantallas.
 
+Otras versiones mayores esperan a que las admitan otros paquetes (diciembre de 2026). Al subirlas, se quitan de `ignore` en `dependabot.yml`:
+
+- **jsdom 31**: Vitest no sabe leer los archivos que se suben en los tests, y falla también una comprobación de estilos con `calc`.
+- **TypeScript 7 en el frontend**: `openapi-typescript`, que genera el cliente de la API, solo admite la 5. El backend ya usa la 7.
+- **`@vite-pwa/assets-generator` 2**: exige `vite-plugin-pwa` 2; se suben juntos.
+
+De **nginx** solo se usa la rama estable (las versiones menores pares): la 1.31 es la de desarrollo.
+
 ## Versiones
 
 Versionado semántico con tags `vMAYOR.MENOR.PARCHE` y release en GitHub con notas generadas.

@@ -46,7 +46,6 @@ async function extraer(pdf: Uint8Array): Promise<{ textos: Texto[]; ancho: numbe
     documento = await getDocument({
       data: new Uint8Array(pdf),
       verbosity: 0,
-      isEvalSupported: false,
       useSystemFonts: false,
       disableFontFace: true,
     }).promise
@@ -72,7 +71,7 @@ async function extraer(pdf: Uint8Array): Promise<{ textos: Texto[]; ancho: numbe
     }
     return { textos, ancho }
   } finally {
-    await documento.destroy()
+    await documento.loadingTask.destroy()
   }
 }
 

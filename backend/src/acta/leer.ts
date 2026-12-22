@@ -71,7 +71,6 @@ export async function extraer(pdf: Uint8Array): Promise<Elementos> {
     documento = await getDocument({
       data: new Uint8Array(pdf),
       verbosity: 0,
-      isEvalSupported: false,
       useSystemFonts: false,
       disableFontFace: true,
     }).promise
@@ -120,7 +119,7 @@ export async function extraer(pdf: Uint8Array): Promise<Elementos> {
     }
     return { textos, iconos }
   } finally {
-    await documento.destroy()
+    await documento.loadingTask.destroy()
   }
 }
 
