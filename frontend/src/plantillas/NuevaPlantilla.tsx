@@ -5,6 +5,7 @@ import { api, datos, ErrorApi } from '../api/cliente'
 import { Boton } from '../componentes/Boton'
 import { Campo } from '../componentes/Campo'
 import { HojaInferior } from '../componentes/HojaInferior'
+import { CLAVE_JUGADORES } from '../jugadores/datos'
 import {
   type FichaLeida,
   type FilaFicha,
@@ -14,6 +15,7 @@ import {
   SubirFicha,
   VistaPreviaFicha,
 } from '../jugadores/FichaFederacion'
+import { Continuidad, losQueSiguen, useContinuidad } from './Continuidad'
 import {
   CATEGORIAS,
   CLAVE_PLANTILLAS,
@@ -31,14 +33,23 @@ type Props = {
   clubes: Club[]
   plantillas: Plantilla[]
   alCrear: (plantilla: { id: string }) => void
+  // La plantilla que continúa: abre el formulario con la de la temporada siguiente (GH-63)
+  desde?: Plantilla | null
 }
 
 type Errores = Partial<Record<'nombre' | 'categoria' | 'temporada' | 'general', string>>
 
-export function NuevaPlantilla({ abierta, alCerrar, clubes, plantillas, alCrear }: Props) {
+export function NuevaPlantilla({ abierta, alCerrar, clubes, plantillas, alCrear, desde }: Props) {
   const cliente = useQueryClient()
   const actual = temporadaDe(new Date())
-  const temporadas = [temporadaDesplazada(actual, 1), actual, temporadaDesplazada(actual, -1)]
+  const temporadas = [
+    ...new Set([
+      temporadaDesplazada(actual, 1),
+      actual,
+      temporadaDesplazada(actual, -1),
+      ...(desde ? [temporadaDesplazada(desde.temporada, 1)] : []),
+    ]),
+  ].sort((a, b) => b.localeCompare(a))
 
   const [clubId, setClubId] = useState(clubes[0]?.id ?? '')
   const [nombre, setNombre] = useState('')
@@ -49,10 +60,15 @@ export function NuevaPlantilla({ abierta, alCerrar, clubes, plantillas, alCrear 
   // Desde la ficha de la federación (GH-197): rellena nombre y categoría y trae los jugadores
   const [leida, setLeida] = useState<FichaLeida | null>(null)
   const [filas, setFilas] = useState<FilaFicha[]>([])
+  // Quién no sigue de la plantilla anterior y si se copia su cuerpo técnico (GH-63)
+  const [fuera, setFuera] = useState<ReadonlySet<string>>(new Set())
+  const [cuerpoTecnico, setCuerpoTecnico] = useState(true)
   const ids = { club: useId(), temporada: useId(), anterior: useId(), categorias: useId() }
 
   // Candidatas a plantilla anterior: del mismo club y de una temporada anterior
   const candidatas = plantillas.filter((p) => p.clubId === clubId && p.temporada < temporada)
+  const anterior = candidatas.find((p) => p.id === anteriorId)
+  const continuidad = useContinuidad(abierta ? anterior?.id : undefined, temporada)
 
   // Propone sola la plantilla con el mismo nombre en la temporada anterior (Senior 2026-27 → Senior 2025-26)
   useEffect(() => {
@@ -78,11 +94,26 @@ export function NuevaPlantilla({ abierta, alCerrar, clubes, plantillas, alCrear 
       setErrores({})
       setLeida(null)
       setFilas([])
+      setFuera(new Set())
+      setCuerpoTecnico(true)
     }
   }, [abierta, actual])
 
+  useEffect(() => {
+    if (abierta && desde) {
+      setClubId(desde.clubId)
+      setNombre(desde.nombre)
+      setCategoria(desde.categoria)
+      setTemporada(temporadaDesplazada(desde.temporada, 1))
+      setAnteriorId(desde.id)
+    }
+  }, [abierta, desde])
+
   const destino = { temporada, plantillaId: null }
   const lote = leida ? jugadoresDelLote(filas, leida, destino) : []
+  const siguen =
+    anterior && !leida && continuidad.data ? losQueSiguen(continuidad.data.jugadores, fuera) : []
+  const cuantos = leida ? lote.length : siguen.length
 
   const crear = useMutation({
     mutationFn: () =>
@@ -93,13 +124,17 @@ export function NuevaPlantilla({ abierta, alCerrar, clubes, plantillas, alCrear 
             nombre: nombre.trim(),
             categoria: categoria.trim(),
             temporada,
-            plantillaAnteriorId: anteriorId || null,
+            plantillaAnteriorId: anterior?.id ?? null,
             ...(leida && { jugadores: lote }),
+            ...(anterior && { copiar: { jugadores: siguen, cuerpoTecnico } }),
           },
         }),
       ),
     onSuccess: async (plantilla) => {
-      await cliente.invalidateQueries({ queryKey: CLAVE_PLANTILLAS })
+      await Promise.all([
+        cliente.invalidateQueries({ queryKey: CLAVE_PLANTILLAS }),
+        cliente.invalidateQueries({ queryKey: CLAVE_JUGADORES }),
+      ])
       alCrear(plantilla)
     },
     onError: (error) => {
@@ -142,10 +177,12 @@ export function NuevaPlantilla({ abierta, alCerrar, clubes, plantillas, alCrear 
             type="submit"
             form="nueva-plantilla"
             cargando={crear.isPending}
+            // Sin saber quién estaba, se crearía vacía sin avisar
+            disabled={anterior !== undefined && !continuidad.data}
             icono={<Plus aria-hidden size={18} />}
           >
-            {leida
-              ? `Crear con ${lote.length} ${lote.length === 1 ? 'jugador' : 'jugadores'}`
+            {leida || siguen.length > 0
+              ? `Crear con ${cuantos} ${cuantos === 1 ? 'jugador' : 'jugadores'}`
               : 'Crear'}
           </Boton>
         </>
@@ -237,8 +274,11 @@ export function NuevaPlantilla({ abierta, alCerrar, clubes, plantillas, alCrear 
           <label htmlFor={ids.anterior}>Plantilla de la temporada anterior</label>
           <select
             id={ids.anterior}
-            value={anteriorId}
-            onChange={(e) => setAnteriorId(e.target.value)}
+            value={anterior?.id ?? ''}
+            onChange={(e) => {
+              setAnteriorId(e.target.value)
+              setFuera(new Set())
+            }}
           >
             <option value="">Ninguna</option>
             {candidatas.map((p) => (
@@ -247,8 +287,21 @@ export function NuevaPlantilla({ abierta, alCerrar, clubes, plantillas, alCrear 
               </option>
             ))}
           </select>
-          <p className={estilos.ayuda}>Para seguir la historia de la plantilla año a año.</p>
+          <p className={estilos.ayuda}>
+            Para seguir su historia año a año y elegir quién continúa.
+          </p>
         </div>
+        {anterior && (
+          <Continuidad
+            consulta={continuidad}
+            temporada={temporada}
+            conFicha={leida !== null}
+            fuera={fuera}
+            alCambiarFuera={setFuera}
+            cuerpoTecnico={cuerpoTecnico}
+            alCambiarCuerpoTecnico={setCuerpoTecnico}
+          />
+        )}
         {leida && (
           <VistaPreviaFicha leida={leida} filas={filas} alCambiar={setFilas} destino={destino} />
         )}

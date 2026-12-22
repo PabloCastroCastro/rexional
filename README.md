@@ -44,7 +44,7 @@ Producción se publica en internet con Tailscale Funnel, sin dominio propio ni p
 | 11 | Exposición pública | v1.6.0 |
 | 12 | Asistente de ejercicios | pendiente |
 | 13 | Jugadores invitados | v1.7.0 |
-| 14 | Cambio de temporada | pendiente, antes de la temporada 2027-28 |
+| 14 | Cambio de temporada | terminado, en la próxima versión |
 | 15 | Diseño | v1.12.0 |
 | 16 | Cuerpo técnico, capitanes e historial | v1.13.0 |
 

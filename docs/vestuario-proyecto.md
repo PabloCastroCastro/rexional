@@ -695,7 +695,8 @@ Prefijo `/api`. JSON. Todas las rutas de la plantilla cuelgan de `/plantillas`, 
 | | `POST /clubes/:cid/ficha-federacion` (lee la ficha del equipo en PDF y empareja sus jugadores con los del club, sin guardar nada; GH-197) | Delegado en alguna plantilla del club |
 | | `GET /clubes/:cid/admins` · `DELETE /clubes/:cid/admins/:uid` (nunca el último; para añadir uno se le invita, GH-51) | Administrador del club |
 | Plantillas | `GET /plantillas?club=` (las mías con su club y mi rol efectivo, por club y temporada; el administrador del club ve todas las de su club) | Autenticado |
-| | `POST /plantillas` (`clubId`, nombre, categoría, temporada, plantilla anterior opcional y `jugadores` opcional: del club o nuevos, con ficha propia; todos o ninguno) | Administrador del club indicado |
+| | `POST /plantillas` (`clubId`, nombre, categoría, temporada, plantilla anterior opcional y `jugadores` opcional: del club o nuevos, con ficha propia; todos o ninguno; `copiar` opcional: qué pasa de la anterior, GH-63) | Administrador del club indicado |
+| | `GET /plantillas/:id/continuidad?temporada=` (quién se puede copiar a la temporada siguiente; GH-63) | Admin |
 | | `GET /plantillas/:id` · `PATCH /plantillas/:id` (nombre, categoría) | Miembro · Entrenador |
 | | `DELETE /plantillas/:id` (con confirmación del nombre; borra también sus datos) | Administrador del club |
 | Jugadores | `GET /plantillas/:id/jugadores?activos=` (fichas con los datos del jugador) | Miembro (jugador: asistencia y deuda solo suyas) |
@@ -820,7 +821,7 @@ Una issue está terminada cuando: cumple sus criterios de aceptación en el ento
 | 11 · Exposición pública | Bastionado, aislamiento, cabeceras, límites y publicación con Tailscale Funnel | v1.6.0, con GH-54, GH-55, GH-56, GH-57, GH-58 y GH-177 (Funnel activo desde el 2026-11-11); la verificación, GH-59, con la v1.14.0 |
 | 12 · Asistente de ejercicios | Claves de API, diagrama táctico del ejercicio y generación de imágenes, animación y PDF en el servidor | pendiente |
 | 13 · Jugadores invitados | Convocar y, si el entrenador quiere, meter en la dinámica del equipo a jugadores de otra plantilla, de un club asociado o a prueba | v1.7.0, con GH-187, GH-188 y GH-189 |
-| 14 · Cambio de temporada | Crear las plantillas de la temporada nueva a partir de las de la anterior | antes de la temporada 2027-28, prevista |
+| 14 · Cambio de temporada | Crear las plantillas de la temporada nueva a partir de las de la anterior | próxima versión, con GH-63 (terminado el 2026-12-22) |
 | 15 · Diseño | Pulido visual de todas las pestañas: Plantilla, Entrenos, Partidos, Multas y Más | v1.12.0, con GH-250 a GH-298 y GH-213 |
 | 16 · Cuerpo técnico, capitanes e historial | El cuerpo técnico en la plantilla, con multas y sin entrenos ni convocatorias; los capitanes, y el historial de entrenos y partidos de cada jugador | v1.13.0, con GH-359, GH-360 y GH-361 |
 
@@ -863,7 +864,7 @@ Fuera de los ciclos, el rediseño de la interfaz salió en la v1.10.0: la ficha 
 | Ciclo 11 · Exposición pública | Publicación con Tailscale Funnel en la Raspberry compartida: bastionado, aislamiento de Vestuario, cabeceras, límites de peticiones por usuario e IP y paso a producción pública (v1.6.0, con GH-54, GH-55, GH-56, GH-57, GH-58 y GH-177, con Funnel activo desde el 2026-11-11; la verificación, GH-59, con la v1.14.0) |
 | Ciclo 12 · Asistente de ejercicios | Claves de API, diagrama táctico del ejercicio y generación de imágenes, animación y PDF en el servidor (pendiente) |
 | Ciclo 13 · Jugadores invitados | Convocar y, si el entrenador quiere, meter en la dinámica del equipo a jugadores de otra plantilla del club (juveniles, equipo B), de un club asociado o a prueba (v1.7.0, con GH-187, GH-188 y GH-189) |
-| Ciclo 14 · Cambio de temporada | Crear las plantillas de la temporada nueva a partir de las de la anterior, copiando jugadores y cuerpo técnico (antes de la temporada 2027-28) |
+| Ciclo 14 · Cambio de temporada | Crear las plantillas de la temporada nueva a partir de las de la anterior, copiando jugadores y cuerpo técnico (terminado el 2026-12-22, con GH-63; sale en la próxima versión) |
 | Ciclo 15 · Diseño | Pulido visual de las pantallas, empezando por Plantilla, Entrenos y Partidos: estados sobre el dorsal, nombres que no se cortan, color solo en lo marcado, barra fija con el progreso, guardado fiable, asistencia por entreno y por mes, horario como resumen, biblioteca de ejercicios por categorías, partidos con marcador y racha, ficha del partido en Previa y Partido, y convocatoria por líneas (v1.12.0) |
 | Ciclo 16 · Cuerpo técnico, capitanes e historial | El cuerpo técnico en la plantilla, con multas y sin entrenos ni convocatorias; los capitanes, y el historial de entrenos y partidos de cada jugador (v1.13.0) |
 
@@ -2205,16 +2206,20 @@ Sacado del ciclo 5 el 2026-11-12: no tiene que ver con la identidad visual y sol
 **Título:** Cambio de temporada
 **Etiquetas:** feature, backend, frontend
 
-Crear las plantillas de una temporada nueva a partir de las de la anterior (sección 2.1). Cada plantilla se crea con `POST /api/plantillas`; no hay una operación propia de cambio de temporada. Depende de GH-7, GH-8 y GH-22.
+Crear la plantilla de una temporada nueva a partir de la anterior (sección 2.1) sin volver a añadir a cada jugador ni dar los permisos uno a uno. Se crea con `POST /api/plantillas`; no hay una operación propia de cambio de temporada. Depende de GH-7, GH-8 y GH-22.
+
+Decisiones del 2026-12-22: se amplía «Nueva plantilla» en vez de hacer un asistente para varias a la vez, porque cada club tiene pocas; se elige qué jugadores siguen; los capitanes, los invitados, el horario y las sanciones por cumplir no se copian.
 
 **Criterios de aceptación**
-- [ ] `POST /api/plantillas` admite `copiar: { jugadores, cuerpoTecnico }` junto con `plantillaAnteriorId`: copia las fichas activas (dorsal y posición) y las membresías de la plantilla anterior en la misma transacción. Los jugadores que ya tengan ficha en otra plantilla de la temporada se omiten y se indican en la respuesta
-- [ ] Cada plantilla nueva puede cambiar de nombre y categoría respecto a la anterior (p. ej. Alevín → Infantil)
-- [ ] Los jugadores que cambian de categoría se añaden a su nueva plantilla desde los jugadores del club (GH-8)
-- [ ] El catálogo de multas se copia siempre de la plantilla anterior; las multas no (la caja empieza de cero cada temporada)
-- [ ] Las multas pendientes de la temporada anterior siguen en su plantilla y se pueden consultar y cobrar
-- [ ] Asistente en el frontend (solo administradores del club): elegir qué plantillas de la temporada anterior continúan, con qué nombre y categoría, y qué copiar, con un resumen antes de confirmar
-- [ ] La temporada anterior sigue consultable; el selector muestra primero la nueva
+- [ ] `POST /api/plantillas` admite `copiar: { jugadores, cuerpoTecnico }` junto con `plantillaAnteriorId`, todo en la misma transacción. `jugadores` son los que siguen, de los activos con ficha propia: conservan dorsal y posición. Si alguno ya tiene ficha propia esa temporada, no se crea nada
+- [ ] `cuerpoTecnico` copia las fichas del cuerpo técnico con su cargo y los roles de administrador, entrenador y delegado
+- [ ] Los jugadores con cuenta mantienen su acceso si siguen. Quien era jugador y no sigue no entra en la nueva, aunque fuera delegado, y conserva la anterior
+- [ ] Se copian siempre el catálogo de multas y la configuración (multas, capitanes, hora límite para responder y reglas de sanciones); las multas no (la caja empieza de cero)
+- [ ] Con la ficha de la federación (GH-197), los jugadores salen de ella y lo demás se copia igual
+- [ ] `GET /api/plantillas/:id/continuidad?temporada=` (administrador): quién se puede copiar y quién tiene ya plantilla esa temporada
+- [ ] En «Nueva plantilla», al elegir la anterior: los jugadores que siguen, todos marcados, y una casilla para el cuerpo técnico y los permisos. En Configuración → Club, «Crear la de la temporada siguiente» abre el formulario relleno
+- [ ] La plantilla nueva puede cambiar de nombre y categoría (p. ej. Alevín → Infantil); los que cambian de categoría se añaden desde los jugadores del club (GH-8)
+- [ ] Las multas pendientes siguen en la plantilla anterior y se pueden consultar y cobrar; el selector muestra primero la temporada nueva
 - [ ] Tests
 
 ---

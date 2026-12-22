@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Plantilla } from '../src/plantillas/datos'
@@ -210,6 +210,97 @@ describe('plantillas del club', () => {
       },
     ])
     expect(hoja).not.toHaveAttribute('open')
+  })
+
+  describe('temporada siguiente (GH-63)', () => {
+    const conContinuidad = () => {
+      conClub([senior26, senior25])
+      manejadores['GET /api/plantillas/p1/continuidad'] = () =>
+        json({
+          jugadores: [
+            {
+              jugadorId: 'j1',
+              nombre: 'Brais',
+              apellidos: 'Abella',
+              dorsal: 7,
+              posicion: 'delantero',
+              ocupadoEn: null,
+            },
+            {
+              jugadorId: 'j2',
+              nombre: 'Hugo',
+              apellidos: null,
+              dorsal: 1,
+              posicion: 'portero',
+              ocupadoEn: null,
+            },
+            {
+              jugadorId: 'j3',
+              nombre: 'Mateo',
+              apellidos: null,
+              dorsal: null,
+              posicion: null,
+              ocupadoEn: 'Juvenil',
+            },
+          ],
+          cuerpoTecnico: [{ jugadorId: 'j9', nombre: 'Xoán', cargo: 'Entrenador' }],
+          accesos: [{ usuarioId: 'u2', nombre: 'Hugo', rol: 'delegado', jugadorId: 'j2' }],
+        })
+    }
+    const abrirHoja = async () => {
+      abrir('/plantillas/p1/mas/configuracion?pestana=club')
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Crear la temporada siguiente de Senior 2026-27',
+        }),
+      )
+      return screen.getByRole('dialog', { name: 'Nueva plantilla' })
+    }
+
+    it('abre el formulario relleno y crea la plantilla con los que siguen', async () => {
+      conContinuidad()
+      manejadores['POST /api/plantillas'] = () => json({ ...senior26, id: 'nueva' }, 201)
+      const hoja = await abrirHoja()
+      // La de 2025-26 ya continúa en 2026-27
+      expect(
+        screen.queryByRole('button', { name: 'Crear la temporada siguiente de Senior 2025-26' }),
+      ).not.toBeInTheDocument()
+      expect(within(hoja).getByLabelText(/Nombre/)).toHaveValue('Senior')
+      expect(within(hoja).getByLabelText('Temporada')).toHaveValue('2027-28')
+      expect(within(hoja).getByLabelText('Plantilla de la temporada anterior')).toHaveValue('p1')
+
+      const mateo = await within(hoja).findByRole('checkbox', { name: /Mateo/ })
+      expect(mateo).toBeDisabled()
+      expect(mateo).not.toBeChecked()
+      expect(within(hoja).getByText('Ya está en Juvenil en 2027-28')).toBeInTheDocument()
+      const equipo = within(hoja).getByRole('checkbox', { name: /cuerpo técnico/ })
+      expect(equipo).toBeChecked()
+      expect(within(hoja).getByText(/Xoán \(Entrenador\), Hugo/)).toBeInTheDocument()
+
+      // Hugo no sigue: tampoco su acceso de delegado
+      await userEvent.click(within(hoja).getByRole('checkbox', { name: /^Hugo/ }))
+      expect(within(hoja).getByText('Xoán (Entrenador)')).toBeInTheDocument()
+      await userEvent.click(within(hoja).getByRole('button', { name: 'Crear con 1 jugador' }))
+      await waitFor(() => expect(hoja).not.toHaveAttribute('open'))
+      expect(enviado('POST /api/plantillas')).toEqual([
+        {
+          clubId: 'c1',
+          nombre: 'Senior',
+          categoria: 'sénior',
+          temporada: '2027-28',
+          plantillaAnteriorId: 'p1',
+          copiar: { jugadores: ['j1'], cuerpoTecnico: true },
+        },
+      ])
+    })
+
+    it('si no se puede leer la anterior, no deja crearla vacía', async () => {
+      conContinuidad()
+      delete manejadores['GET /api/plantillas/p1/continuidad']
+      const hoja = await abrirHoja()
+      expect(await within(hoja).findByText(/No se ha podido leer/)).toBeInTheDocument()
+      expect(within(hoja).getByRole('button', { name: 'Crear' })).toBeDisabled()
+    })
   })
 
   it('borrar exige escribir el nombre exacto', async () => {

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarPlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, enviar } from '../api/cliente'
@@ -7,7 +7,13 @@ import { useAvisos } from '../componentes/Avisos'
 import { Boton } from '../componentes/Boton'
 import { Campo } from '../componentes/Campo'
 import { HojaInferior } from '../componentes/HojaInferior'
-import { agruparPlantillas, CLAVE_PLANTILLAS, type Club, type Plantilla } from '../plantillas/datos'
+import {
+  agruparPlantillas,
+  CLAVE_PLANTILLAS,
+  type Club,
+  type Plantilla,
+  temporadaDesplazada,
+} from '../plantillas/datos'
 import { NuevaPlantilla } from '../plantillas/NuevaPlantilla'
 import estilos from './Configuracion.module.css'
 import { DatosPlantilla } from './DatosPlantilla'
@@ -24,10 +30,18 @@ export function PlantillasClub({
 }) {
   const navegar = useNavigate()
   const [creando, setCreando] = useState(false)
+  // La plantilla de la que se crea la temporada siguiente (GH-63)
+  const [continuando, setContinuando] = useState<Plantilla | null>(null)
   const [editando, setEditando] = useState<Plantilla | null>(null)
   const [borrando, setBorrando] = useState<Plantilla | null>(null)
   const delClub = plantillas.filter((p) => p.clubId === club.id)
   const temporadas = agruparPlantillas(delClub)[0]?.temporadas ?? []
+  const continuada = (p: Plantilla) =>
+    delClub.some(
+      (otra) =>
+        otra.plantillaAnteriorId === p.id ||
+        (otra.nombre === p.nombre && otra.temporada === temporadaDesplazada(p.temporada, 1)),
+    )
 
   return (
     <>
@@ -44,6 +58,20 @@ export function PlantillasClub({
                   </strong>
                   <span className={estilos.secundario}>{p.categoria}</span>
                 </span>
+                {!continuada(p) && (
+                  <button
+                    type="button"
+                    className={estilos.iconoAccion}
+                    onClick={() => {
+                      setContinuando(p)
+                      setCreando(true)
+                    }}
+                    title="Crear la de la temporada siguiente"
+                    aria-label={`Crear la temporada siguiente de ${p.nombre} ${p.temporada}`}
+                  >
+                    <CalendarPlus aria-hidden size={18} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className={estilos.iconoAccion}
@@ -70,7 +98,10 @@ export function PlantillasClub({
         <Boton
           variante="secundario"
           icono={<Plus aria-hidden size={18} />}
-          onClick={() => setCreando(true)}
+          onClick={() => {
+            setContinuando(null)
+            setCreando(true)
+          }}
         >
           Nueva plantilla
         </Boton>
@@ -82,6 +113,7 @@ export function PlantillasClub({
         clubes={[club]}
         plantillas={delClub}
         alCrear={() => setCreando(false)}
+        desde={continuando}
       />
 
       <HojaInferior
