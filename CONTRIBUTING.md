@@ -73,10 +73,11 @@ Dependabot (`.github/dependabot.yml`) abre pull requests contra `develop` el dí
 - **Versiones mayores**, cada una en la suya: antes de mergear, leer las notas de la versión.
 - **Seguridad**: llegan cuando salen, sin esperar al mes.
 
-Las imágenes base van fijadas a la versión menor (`node:24.24-alpine`); sus parches se descargan en cada despliegue. Dos cambios se hacen a mano:
+Las imágenes base van fijadas a la versión menor (`node:24.24-alpine`); sus parches se descargan en cada despliegue. Tres cambios se hacen a mano:
 
 - **Node, versión mayor**: a la vez en los tres `Dockerfile`, en `node-version` de la CI y en `@types/node`.
 - **PostgreSQL, versión mayor**: exige migrar los datos ([docs/operacion.md](docs/operacion.md), apartado 4).
+- **Biome**: parado en la 2.5.14, porque el Control inteligente de aplicaciones de Windows bloquea el programa de la 2.6 y no se podría pasar el lint en local (diciembre de 2026). Al subirlo hay que quitarlo de `ignore` en `dependabot.yml`, aplicar el formato nuevo y desactivar dos reglas: `useMathMinMax`, que propone `Math.max` para comparar fechas en texto y daría `NaN`, y `noDescendingSpecificity`, porque reordenar los estilos puede cambiar las pantallas.
 
 ## Versiones
 
