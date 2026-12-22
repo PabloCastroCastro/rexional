@@ -216,7 +216,12 @@ export function PaginaActa() {
     <Revision
       partido={partido.data}
       lectura={lectura}
-      jugadores={[...activos.data, ...bajas.data]}
+      // El cuerpo técnico no juega (GH-359), salvo quien ya estaba en el partido cuando era jugador
+      jugadores={[...activos.data, ...bajas.data].filter(
+        (j) =>
+          j.tipo !== 'tecnico' ||
+          partido.data.jugadores.some((p) => p.jugadorId === j.jugadorId && p.convocado),
+      )}
       otras={otras.data?.map((j) => ({ ...j, dorsal: null })) ?? []}
       cargandoOtras={otras.isPending}
       volver={volver}

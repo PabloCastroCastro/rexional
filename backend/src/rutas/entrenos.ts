@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
-import { and, asc, desc, eq, gte, inArray, lte, notExists, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, lte, ne, notExists, or, sql } from 'drizzle-orm'
 import { db } from '../db/cliente.js'
 import {
   asistencias,
@@ -904,7 +904,7 @@ export const rutasEntrenos = () =>
         tags: ['Entrenos'],
         summary: 'Pasar lista',
         description:
-          'Delegado o superior. Guarda la lista completa del entreno: quien no aparece queda sin registrar, y una lista vacía lo deja sin asistencia (el entreno sigue en el calendario). No admite entrenos futuros ni, entre los invitados, a los que solo vienen a los partidos, salvo que ya tengan asistencia en ese entreno.',
+          'Delegado o superior. Guarda la lista completa del entreno: quien no aparece queda sin registrar, y una lista vacía lo deja sin asistencia (el entreno sigue en el calendario). No admite entrenos futuros ni, entre los invitados, a los que solo vienen a los partidos, ni al cuerpo técnico, salvo que ya tengan asistencia en ese entreno.',
         middleware: [requireRol('delegado')] as const,
         request: {
           params: ParamEntreno,
@@ -954,7 +954,7 @@ export const rutasEntrenos = () =>
             throw new ErrorApi(
               400,
               'fuera_de_dinamica',
-              'Algún invitado de la lista solo viene a los partidos: no se le pasa lista',
+              'En la lista hay alguien del cuerpo técnico o un invitado solo para partidos: no se les pasa lista',
             )
           }
         }
@@ -993,7 +993,7 @@ export const rutasEntrenos = () =>
         tags: ['Entrenos'],
         summary: 'Asistencia por jugador',
         description:
-          'Asistencias, justificadas, faltas y porcentaje de cada jugador de la plantilla (también de las bajas; de los invitados solo para partidos, los que tienen alguna asistencia registrada). El porcentaje es asistencias / entrenos con estado registrado, y null si no tiene ninguno. El rol jugador solo recibe el suyo.',
+          'Asistencias, justificadas, faltas y porcentaje de cada jugador de la plantilla (también de las bajas; de los invitados solo para partidos, los que tienen alguna asistencia registrada; sin el cuerpo técnico). El porcentaje es asistencias / entrenos con estado registrado, y null si no tiene ninguno. El rol jugador solo recibe el suyo.',
         middleware: [requireRol('jugador')] as const,
         request: { params: ParamPlantilla },
         responses: { 200: json(z.array(EsquemaAsistenciaJugador), 'Asistencia'), ...errores },
@@ -1019,7 +1019,7 @@ export const rutasEntrenos = () =>
               eq(asistencias.jugadorId, fichas.jugadorId),
             ),
           )
-          .where(eq(fichas.plantillaId, c.var.plantilla.id))
+          .where(and(eq(fichas.plantillaId, c.var.plantilla.id), ne(fichas.tipo, 'tecnico')))
           .groupBy(jugadores.id, fichas.plantillaId, fichas.jugadorId)
           // Los invitados solo para partidos, si no tienen asistencias registradas, no salen
           .having(sql`${fichas.enDinamica} or count(${asistencias.estado}) > 0`)

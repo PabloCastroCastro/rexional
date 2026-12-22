@@ -1,4 +1,4 @@
-import { ChevronRight, Coins, RotateCcw, UserPlus, Users } from 'lucide-react'
+import { ChevronRight, ClipboardList, Coins, RotateCcw, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Boton } from '../componentes/Boton'
@@ -127,6 +127,7 @@ export function PaginaPlantilla() {
               ? jugadores.data
               : jugadores.data.filter((j) => j.tipo === 'propia')
             const invitados = verBajas ? [] : jugadores.data.filter((j) => j.tipo === 'invitado')
+            const tecnicos = verBajas ? [] : jugadores.data.filter((j) => j.tipo === 'tecnico')
             const lista = (filas: JugadorPlantilla[], etiqueta: string) => (
               <ul className={estilos.lista} aria-label={etiqueta}>
                 {filas.map((j) => fila(j))}
@@ -141,6 +142,12 @@ export function PaginaPlantilla() {
                   </div>
                 )}
                 {propios.length > 0 && lista(propios, verBajas ? 'Bajas' : 'Jugadores')}
+                {tecnicos.length > 0 && (
+                  <section className={estilos.apartado} aria-labelledby="cuerpo-tecnico">
+                    <h2 id="cuerpo-tecnico">Cuerpo técnico · {tecnicos.length}</h2>
+                    {lista(tecnicos, 'Cuerpo técnico')}
+                  </section>
+                )}
                 {invitados.length > 0 && (
                   <details
                     className={estilos.invitados}
@@ -226,6 +233,15 @@ export function Dorsal({ dorsal, estado }: { dorsal: number | null; estado?: Est
   )
 }
 
+// En el sitio del dorsal, para el cuerpo técnico (GH-359)
+export function InsigniaTecnico() {
+  return (
+    <span className={`${estilos.dorsal} ${estilos.insigniaTecnico}`} aria-hidden="true">
+      <ClipboardList size={18} />
+    </span>
+  )
+}
+
 function Datos({
   jugador,
   propio = false,
@@ -244,21 +260,28 @@ function Datos({
   sanciones?: SancionesJugador
 }) {
   const invitado = jugador.tipo === 'invitado'
+  const tecnico = jugador.tipo === 'tecnico'
   // Debajo del nombre, solo la posición (o, en un invitado, de dónde viene y cuántos partidos lleva);
   // la lesión y la sanción van sobre el dorsal (GH-251)
   const detalle = invitado
     ? [jugador.procedencia, `${partidos ?? 0} ${partidos === 1 ? 'partido' : 'partidos'}`]
         .filter(Boolean)
         .join(' · ')
-    : jugador.posicion
-      ? POSICIONES[jugador.posicion]
-      : null
+    : tecnico
+      ? jugador.cargo
+      : jugador.posicion
+        ? POSICIONES[jugador.posicion]
+        : null
   return (
     <>
-      <Dorsal
-        dorsal={jugador.dorsal}
-        estado={estadoJugador({ lesion: jugador.lesion, sanciones })}
-      />
+      {tecnico ? (
+        <InsigniaTecnico />
+      ) : (
+        <Dorsal
+          dorsal={jugador.dorsal}
+          estado={estadoJugador({ lesion: jugador.lesion, sanciones })}
+        />
+      )}
       <span className={estilos.texto}>
         <strong className={estilos.nombreJugador}>
           {nombreCompleto(jugador)}
@@ -283,7 +306,7 @@ function Datos({
           </span>
         )}
       </span>
-      <Porcentaje valor={porcentaje} cargando={cargandoPorcentaje} />
+      {!tecnico && <Porcentaje valor={porcentaje} cargando={cargandoPorcentaje} />}
     </>
   )
 }

@@ -322,16 +322,16 @@ async function buscarMulta(plantillaId: string, multaId: string) {
   return multa
 }
 
-// Con enDinamica, además, que no sea un invitado solo para partidos (GH-187): para poner multas,
-// no para cobrar las que ya tiene
+// Con multable, además, que no sea un invitado solo para partidos (GH-187): para poner multas,
+// no para cobrar las que ya tiene. El cuerpo técnico sí tiene multas (GH-359)
 async function exigirFicha(
   plantillaId: string,
   jugadorId: string,
   estado: 400 | 404,
-  { enDinamica = false } = {},
+  { multable = false } = {},
 ) {
   const [ficha] = await db
-    .select({ enDinamica: fichas.enDinamica })
+    .select({ enDinamica: fichas.enDinamica, tipo: fichas.tipo })
     .from(fichas)
     .where(and(eq(fichas.plantillaId, plantillaId), eq(fichas.jugadorId, jugadorId)))
   if (!ficha) {
@@ -342,7 +342,7 @@ async function exigirFicha(
       'Ese jugador no tiene ficha en esta plantilla',
     )
   }
-  if (enDinamica && !ficha.enDinamica) {
+  if (multable && !ficha.enDinamica && ficha.tipo !== 'tecnico') {
     throw errorCampo(
       400,
       'fuera_de_dinamica',
@@ -412,7 +412,9 @@ export async function informeMultas(plantillaId: string, { desde, hasta }: Rango
     )
     .where(eq(fichas.plantillaId, plantillaId))
     .groupBy(jugadores.id, fichas.plantillaId, fichas.jugadorId)
-    .having(sql`(${fichas.activo} and ${fichas.enDinamica}) or count(${multas.id}) > 0`)
+    .having(
+      sql`(${fichas.activo} and (${fichas.enDinamica} or ${fichas.tipo} = 'tecnico')) or count(${multas.id}) > 0`,
+    )
     .orderBy(desc(pendiente), ...porNombre, asc(jugadores.id))
   const suma = (campo: 'totalCentimos' | 'pagadoCentimos' | 'pendienteCentimos') =>
     jugadoresInforme.reduce((total, j) => total + j[campo], 0)
@@ -517,7 +519,7 @@ export const rutasMultasJugadores = () =>
       async (c) => {
         const datos = c.req.valid('json')
         const plantillaId = c.var.plantilla.id
-        await exigirFicha(plantillaId, datos.jugadorId, 400, { enDinamica: true })
+        await exigirFicha(plantillaId, datos.jugadorId, 400, { multable: true })
 
         let motivo: string
         let importe: number | undefined = datos.importeCentimos

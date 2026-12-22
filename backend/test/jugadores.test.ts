@@ -390,6 +390,7 @@ describe('jugadores del club', () => {
           tipo: 'propia',
           enDinamica: true,
           procedencia: null,
+          cargo: null,
         },
         {
           plantillaId: ids.seniorAnterior,
@@ -402,6 +403,7 @@ describe('jugadores del club', () => {
           tipo: 'propia',
           enDinamica: true,
           procedencia: null,
+          cargo: null,
         },
       ],
     })
