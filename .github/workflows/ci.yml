@@ -185,6 +185,8 @@ jobs:
         run: bash scripts/test/rotacion.sh
       - name: Informe de seguridad
         run: bash scripts/test/informe-seguridad.sh
+      - name: Errores recientes
+        run: bash scripts/test/errores.sh
       - name: Configuración del bastionado
         run: |
           sudo apt-get install -y -q nftables openssh-server >/dev/null

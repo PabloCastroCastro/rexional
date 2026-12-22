@@ -152,3 +152,19 @@ Las subidas (escudos, fotos y vídeos) van en otro volumen y no se tocan.
 `deploy.sh pro` con el tag anterior: usa otra vez el volumen antiguo, con los datos de justo antes del cambio. Lo registrado después se pierde.
 
 Cuando la versión nueva lleve unas semanas bien, se borra el volumen antiguo: `docker volume rm vestuario-pro_db-data` (y el de pruebas).
+
+## 5. Registros y errores
+
+El backend escribe un registro en JSON por petición y por suceso, sin cuerpos, cabeceras ni parámetros; nginx, uno por petición. Docker guarda como mucho 5 archivos de 10 MB por contenedor.
+
+Los errores recientes de un entorno, del backend y de nginx:
+
+```bash
+/opt/vestuario/pro/scripts/errores.sh pro                 # últimas 24 horas
+/opt/vestuario/pro/scripts/errores.sh pro --desde 72      # últimas 72 horas
+/opt/vestuario/pro/scripts/errores.sh pro --avisos        # también los avisos: cada respuesta 4xx
+```
+
+Al desplegar, Docker borra los registros del contenedor anterior. Por eso `deploy.sh` los guarda antes en `/opt/vestuario/registros/` (los de los 10 últimos despliegues de cada entorno), y `errores.sh` también los lee.
+
+El panel de estado de la Raspberry muestra en la sección de Vestuario **«Logs de error»**: cuántos registros de nivel `error` o `fatal` escribe el backend, en total y por hora. No es lo mismo que «Errores del servidor», que son las respuestas 5xx: cuenta también lo que falla sin responder a nadie, como un vídeo que no se puede procesar, y una respuesta 500 suele dejar dos registros (la petición y su causa).
