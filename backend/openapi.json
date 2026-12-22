@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "API de Vestuario",
-    "version": "1.12.0",
+    "version": "1.13.0",
     "description": "API REST de Vestuario. Todas las rutas cuelgan de /api. Errores con el formato { error: { codigo, mensaje, detalles? } }."
   },
   "components": {
@@ -260,6 +260,10 @@
             "type": "boolean",
             "description": "false si la plantilla no usa multas (no se ven ni se pueden poner)"
           },
+          "capitanesPaganDoble": {
+            "type": "boolean",
+            "description": "true si las multas del catálogo a los capitanes son por el doble (GH-360)"
+          },
           "horasLimiteRespuesta": {
             "type": "integer",
             "description": "Horas antes del inicio de cada entreno hasta las que los jugadores pueden responder si van (GH-204)"
@@ -306,6 +310,7 @@
           "temporada",
           "plantillaAnteriorId",
           "multasActivas",
+          "capitanesPaganDoble",
           "horasLimiteRespuesta",
           "amarillasCiclo",
           "partidosRoja",
@@ -361,13 +366,14 @@
             "type": "string",
             "enum": [
               "propia",
-              "invitado"
+              "invitado",
+              "tecnico"
             ],
-            "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya"
+            "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos"
           },
           "enDinamica": {
             "type": "boolean",
-            "description": "Si va a los entrenos y tiene multas. Siempre true en las propias; en los invitados, false si solo viene a los partidos"
+            "description": "Si va a los entrenos y tiene multas. Siempre true en las propias; en los invitados, false si solo viene a los partidos. En el cuerpo técnico, false: tiene multas, pero no entrenos"
           },
           "procedencia": {
             "type": [
@@ -376,6 +382,18 @@
             ],
             "description": "De los invitados: la plantilla del club en la que tiene ficha propia esa temporada o, si no tiene, el texto de su alta",
             "example": "Juvenil A"
+          },
+          "cargo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Solo del cuerpo técnico. No da ningún rol en la aplicación",
+            "example": "Entrenador"
+          },
+          "capitan": {
+            "type": "boolean",
+            "description": "Puede haber varios en la plantilla (GH-360)"
           },
           "lesion": {
             "$ref": "#/components/schemas/LesionActual"
@@ -391,6 +409,8 @@
           "tipo",
           "enDinamica",
           "procedencia",
+          "cargo",
+          "capitan",
           "lesion"
         ]
       },
@@ -543,9 +563,10 @@
                   "type": "string",
                   "enum": [
                     "propia",
-                    "invitado"
+                    "invitado",
+                    "tecnico"
                   ],
-                  "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya"
+                  "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos"
                 },
                 "enDinamica": {
                   "type": "boolean"
@@ -555,6 +576,15 @@
                     "string",
                     "null"
                   ]
+                },
+                "cargo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "capitan": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -567,7 +597,9 @@
                 "activo",
                 "tipo",
                 "enDinamica",
-                "procedencia"
+                "procedencia",
+                "cargo",
+                "capitan"
               ]
             }
           }
@@ -678,6 +710,153 @@
           "vueltaPrevista",
           "alta",
           "nota"
+        ]
+      },
+      "EntrenoJugador": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fecha": {
+            "type": "string",
+            "example": "2026-10-13"
+          },
+          "hora": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "20:00"
+          },
+          "horaFin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "21:30"
+          },
+          "conLista": {
+            "type": "boolean",
+            "description": "false si no se ha pasado lista"
+          },
+          "estado": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "asiste",
+              "justificada",
+              "falta",
+              null
+            ],
+            "description": "null si no está registrado: no cuenta como falta"
+          },
+          "motivo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "De una falta justificada"
+          }
+        },
+        "required": [
+          "id",
+          "fecha",
+          "hora",
+          "horaFin",
+          "conLista",
+          "estado",
+          "motivo"
+        ]
+      },
+      "PartidoJugador": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rival": {
+            "type": "string"
+          },
+          "competicion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha": {
+            "type": "string",
+            "example": "2026-10-18"
+          },
+          "hora": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "17:00"
+          },
+          "local": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "golesFavor": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "golesContra": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "situacion": {
+            "type": "string",
+            "enum": [
+              "titular",
+              "suplente",
+              "convocado",
+              "no_convocado",
+              "sin_convocatoria"
+            ],
+            "description": "«convocado» si no consta como titular ni suplente; «sin_convocatoria» si el partido no tiene convocados"
+          },
+          "minutos": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "De los titulares y suplentes; 0 si no jugó"
+          },
+          "lesionado": {
+            "type": "boolean",
+            "description": "Estaba lesionado ese día"
+          },
+          "sancionado": {
+            "type": "boolean",
+            "description": "Tenía una sanción por cumplir ese partido"
+          }
+        },
+        "required": [
+          "id",
+          "rival",
+          "competicion",
+          "fecha",
+          "hora",
+          "local",
+          "golesFavor",
+          "golesContra",
+          "situacion",
+          "minutos",
+          "lesionado",
+          "sancionado"
         ]
       },
       "SancionesPlantilla": {
@@ -958,9 +1137,10 @@
                         "type": "string",
                         "enum": [
                           "propia",
-                          "invitado"
+                          "invitado",
+                          "tecnico"
                         ],
-                        "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya"
+                        "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos"
                       }
                     },
                     "required": [
@@ -1662,9 +1842,10 @@
                   "type": "string",
                   "enum": [
                     "propia",
-                    "invitado"
+                    "invitado",
+                    "tecnico"
                   ],
-                  "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya"
+                  "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos"
                 },
                 "procedencia": {
                   "type": [
@@ -1772,9 +1953,10 @@
                 "type": "string",
                 "enum": [
                   "propia",
-                  "invitado"
+                  "invitado",
+                  "tecnico"
                 ],
-                "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya"
+                "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos"
               },
               "porcentaje": {
                 "type": [
@@ -2246,9 +2428,10 @@
             "type": "string",
             "enum": [
               "propia",
-              "invitado"
+              "invitado",
+              "tecnico"
             ],
-            "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya"
+            "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos"
           },
           "procedencia": {
             "type": [
@@ -2257,6 +2440,9 @@
             ],
             "description": "De los invitados, de dónde vienen",
             "example": "Juvenil A"
+          },
+          "capitan": {
+            "type": "boolean"
           },
           "convocado": {
             "type": "boolean"
@@ -2314,6 +2500,7 @@
           "activo",
           "tipo",
           "procedencia",
+          "capitan",
           "convocado",
           "titular",
           "minutos",
@@ -2603,9 +2790,10 @@
             "type": "string",
             "enum": [
               "propia",
-              "invitado"
+              "invitado",
+              "tecnico"
             ],
-            "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya"
+            "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos"
           },
           "procedencia": {
             "type": [
@@ -2726,9 +2914,10 @@
                   "type": "string",
                   "enum": [
                     "propia",
-                    "invitado"
+                    "invitado",
+                    "tecnico"
                   ],
-                  "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya"
+                  "description": "`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos"
                 },
                 "partidos": {
                   "type": "integer",
@@ -4913,7 +5102,7 @@
           "Plantillas"
         ],
         "summary": "Cambiar el nombre, la categoría, si usa multas o la hora límite de respuesta",
-        "description": "Entrenador o superior. La temporada no se modifica. Desactivar las multas las oculta y bloquea sin borrar nada: al reactivarlas vuelven como estaban.",
+        "description": "Entrenador o superior. La temporada no se modifica. Desactivar las multas las oculta y bloquea sin borrar nada: al reactivarlas vuelven como estaban. Cambiar `capitanesPaganDoble` no altera las multas ya puestas.",
         "parameters": [
           {
             "schema": {
@@ -4942,6 +5131,9 @@
                     "maxLength": 80
                   },
                   "multasActivas": {
+                    "type": "boolean"
+                  },
+                  "capitanesPaganDoble": {
                     "type": "boolean"
                   },
                   "horasLimiteRespuesta": {
@@ -5196,7 +5388,7 @@
           "Jugadores"
         ],
         "summary": "Añadir un jugador a la plantilla",
-        "description": "Delegado o superior. Con `nombre`, da de alta un jugador nuevo en el club; con `jugadorId`, crea la ficha de un jugador que ya es del club. Un jugador tiene como máximo una ficha propia por temporada. Con `invitado: true`, la ficha es de invitado (GH-187): juega con la plantilla sin dejar la suya; `enDinamica` (por defecto false) indica si va también a los entrenos y tiene multas, y `procedencia` es obligatoria si no tiene ficha propia en el club esa temporada. El dorsal de un invitado puede repetirse.",
+        "description": "Delegado o superior. Con `nombre`, da de alta un jugador nuevo en el club; con `jugadorId`, crea la ficha de un jugador que ya es del club. Un jugador tiene como máximo una ficha propia por temporada. Con `invitado: true`, la ficha es de invitado (GH-187): juega con la plantilla sin dejar la suya; `enDinamica` (por defecto false) indica si va también a los entrenos y tiene multas, y `procedencia` es obligatoria si no tiene ficha propia en el club esa temporada. El dorsal de un invitado puede repetirse. Con `tecnico: true` y su `cargo`, es del cuerpo técnico (GH-359): tiene multas, pero no entrenos ni partidos, y puede serlo en varias plantillas la misma temporada.",
         "parameters": [
           {
             "schema": {
@@ -5404,6 +5596,71 @@
                     ],
                     "additionalProperties": false,
                     "title": "Invitado nuevo en el club"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "tecnico": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "jugadorId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "cargo": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60,
+                        "example": "Segundo entrenador"
+                      }
+                    },
+                    "required": [
+                      "tecnico",
+                      "jugadorId",
+                      "cargo"
+                    ],
+                    "additionalProperties": false,
+                    "title": "Cuerpo técnico, del club"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "tecnico": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "nombre": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "apellidos": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "cargo": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60,
+                        "example": "Segundo entrenador"
+                      }
+                    },
+                    "required": [
+                      "tecnico",
+                      "nombre",
+                      "cargo"
+                    ],
+                    "additionalProperties": false,
+                    "title": "Cuerpo técnico, nuevo en el club"
                   }
                 ]
               }
@@ -5564,7 +5821,7 @@
           "Jugadores"
         ],
         "summary": "Editar un jugador de la plantilla",
-        "description": "Delegado o superior. El nombre es del jugador y cambia en todas sus temporadas; dorsal, posición y `activo` son de su ficha en esta plantilla. `activo: false` da de baja y `activo: true` reactiva. `enDinamica` y `procedencia`, solo en los invitados: al apagar `enDinamica` se conservan sus asistencias y multas.",
+        "description": "Delegado o superior. El nombre es del jugador y cambia en todas sus temporadas; dorsal, posición y `activo` son de su ficha en esta plantilla. `activo: false` da de baja y `activo: true` reactiva. `enDinamica` y `procedencia`, solo en los invitados: al apagar `enDinamica` se conservan sus asistencias y multas. `tipo` pasa a un jugador al cuerpo técnico (con `cargo`) o al revés: conserva sus multas y lo registrado en entrenos y partidos, y al pasar al cuerpo técnico deja libre su dorsal y ya no es capitán. `capitan` no altera las multas ya puestas.",
         "parameters": [
           {
             "schema": {
@@ -5640,6 +5897,25 @@
                     "minLength": 1,
                     "maxLength": 80,
                     "description": "Solo de los invitados sin ficha propia en el club esa temporada"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "propia",
+                      "tecnico"
+                    ],
+                    "description": "Pasa de jugador a cuerpo técnico (con su `cargo`; pierde el dorsal y la posición) o al revés. No se aplica a los invitados"
+                  },
+                  "cargo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "example": "Segundo entrenador",
+                    "description": "Solo del cuerpo técnico"
+                  },
+                  "capitan": {
+                    "type": "boolean",
+                    "description": "Solo de los jugadores con ficha propia: ni invitados ni cuerpo técnico"
                   }
                 },
                 "additionalProperties": false
@@ -5699,7 +5975,7 @@
             }
           },
           "409": {
-            "description": "Dorsal en uso",
+            "description": "Dorsal en uso, o ya es jugador de otra plantilla esa temporada",
             "content": {
               "application/json": {
                 "schema": {
@@ -6241,6 +6517,154 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LesionesJugador"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plantillas/{id}/jugadores/{jid}/entrenos": {
+      "get": {
+        "tags": [
+          "Jugadores"
+        ],
+        "summary": "Entrenos del jugador",
+        "description": "Los entrenos pasados de la plantilla, del más reciente al más antiguo, con lo que consta del jugador (el de hoy, cuando ya se ha pasado lista). De los invitados solo para partidos, únicamente los entrenos en los que están registrados. El rol jugador solo puede ver los suyos.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "jid",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entrenos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EntrenoJugador"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plantillas/{id}/jugadores/{jid}/partidos": {
+      "get": {
+        "tags": [
+          "Jugadores"
+        ],
+        "summary": "Partidos del jugador",
+        "description": "Los partidos jugados de la plantilla, del más reciente al más antiguo, con la situación del jugador en cada uno y si entonces estaba lesionado o sancionado. El rol jugador solo puede ver los suyos.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "jid",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Partidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartidoJugador"
+                  }
                 }
               }
             }
@@ -8430,7 +8854,7 @@
           "Entrenos"
         ],
         "summary": "Pasar lista",
-        "description": "Delegado o superior. Guarda la lista completa del entreno: quien no aparece queda sin registrar, y una lista vacía lo deja sin asistencia (el entreno sigue en el calendario). No admite entrenos futuros ni, entre los invitados, a los que solo vienen a los partidos, salvo que ya tengan asistencia en ese entreno.",
+        "description": "Delegado o superior. Guarda la lista completa del entreno: quien no aparece queda sin registrar, y una lista vacía lo deja sin asistencia (el entreno sigue en el calendario). No admite entrenos futuros ni, entre los invitados, a los que solo vienen a los partidos, ni al cuerpo técnico, salvo que ya tengan asistencia en ese entreno.",
         "parameters": [
           {
             "schema": {
@@ -8557,7 +8981,7 @@
           "Entrenos"
         ],
         "summary": "Asistencia por jugador",
-        "description": "Asistencias, justificadas, faltas y porcentaje de cada jugador de la plantilla (también de las bajas; de los invitados solo para partidos, los que tienen alguna asistencia registrada). El porcentaje es asistencias / entrenos con estado registrado, y null si no tiene ninguno. El rol jugador solo recibe el suyo.",
+        "description": "Asistencias, justificadas, faltas y porcentaje de cada jugador de la plantilla (también de las bajas; de los invitados solo para partidos, los que tienen alguna asistencia registrada; sin el cuerpo técnico). El porcentaje es asistencias / entrenos con estado registrado, y null si no tiene ninguno. El rol jugador solo recibe el suyo.",
         "parameters": [
           {
             "schema": {
@@ -14839,7 +15263,7 @@
           "Multas"
         ],
         "summary": "Poner una multa",
-        "description": "Delegado o superior. Con `motivoId`, copia la descripción y el importe del motivo activo del catálogo (el importe se puede cambiar); con `motivo`, texto libre e importe obligatorio. La fecha, por defecto, es hoy. No se multa a los invitados que solo vienen a los partidos.",
+        "description": "Delegado o superior. Con `motivoId`, copia la descripción y el importe del motivo activo del catálogo (el doble a los capitanes si la plantilla tiene `capitanesPaganDoble`; el importe se puede cambiar); con `motivo`, texto libre e importe obligatorio. La fecha, por defecto, es hoy. No se multa a los invitados que solo vienen a los partidos.",
         "parameters": [
           {
             "schema": {
@@ -14872,7 +15296,7 @@
                         "minimum": 1,
                         "maximum": 100000,
                         "example": 500,
-                        "description": "Si no se indica, el del catálogo"
+                        "description": "Si no se indica, el del catálogo; el doble si es capitán y la plantilla lo tiene activado (GH-360)"
                       },
                       "fecha": {
                         "type": "string",

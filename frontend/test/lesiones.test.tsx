@@ -25,6 +25,8 @@ const BRAIS: JugadorPlantilla = {
   tipo: 'propia',
   enDinamica: true,
   procedencia: null,
+  cargo: null,
+  capitan: false,
   lesion: null,
 }
 
@@ -63,6 +65,8 @@ function conFicha(lesiones: { actual: Lesion | null; historial: Lesion[] }, p = 
           tipo: 'propia',
           enDinamica: true,
           procedencia: null,
+          cargo: null,
+          capitan: false,
         },
       ],
     })

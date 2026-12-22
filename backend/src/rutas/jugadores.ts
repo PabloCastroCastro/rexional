@@ -19,7 +19,8 @@ import { EsquemaTexto, EsquemaUuid, restriccionViolada } from '../validacion.js'
 export const EsquemaPosicion = z.enum(posicion.enumValues)
 
 export const EsquemaTipoFicha = z.enum(tipoFicha.enumValues).openapi({
-  description: '`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya',
+  description:
+    '`propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos',
 })
 
 const EsquemaProcedencia = z
@@ -27,6 +28,8 @@ const EsquemaProcedencia = z
   .trim()
   .min(1, 'Indica de dónde viene')
   .max(80, 'La procedencia admite como máximo 80 caracteres')
+
+const EsquemaCargo = EsquemaTexto('El cargo', 60).openapi({ example: 'Segundo entrenador' })
 
 const EsquemaDorsal = z
   .int('El dorsal debe ser un número entero')
@@ -45,13 +48,18 @@ export const EsquemaJugadorPlantilla = z
     tipo: EsquemaTipoFicha,
     enDinamica: z.boolean().openapi({
       description:
-        'Si va a los entrenos y tiene multas. Siempre true en las propias; en los invitados, false si solo viene a los partidos',
+        'Si va a los entrenos y tiene multas. Siempre true en las propias; en los invitados, false si solo viene a los partidos. En el cuerpo técnico, false: tiene multas, pero no entrenos',
     }),
     procedencia: z.string().nullable().openapi({
       description:
         'De los invitados: la plantilla del club en la que tiene ficha propia esa temporada o, si no tiene, el texto de su alta',
       example: 'Juvenil A',
     }),
+    cargo: z.string().nullable().openapi({
+      description: 'Solo del cuerpo técnico. No da ningún rol en la aplicación',
+      example: 'Entrenador',
+    }),
+    capitan: z.boolean().openapi({ description: 'Puede haber varios en la plantilla (GH-360)' }),
     lesion: EsquemaLesionActual,
   })
   .openapi('JugadorPlantilla')
@@ -95,6 +103,8 @@ const EsquemaTrayectoria = z
         tipo: EsquemaTipoFicha,
         enDinamica: z.boolean(),
         procedencia: z.string().nullable(),
+        cargo: z.string().nullable(),
+        capitan: z.boolean(),
       }),
     ),
   })
@@ -149,6 +159,8 @@ export const columnasJugadorPlantilla = {
   tipo: fichas.tipo,
   enDinamica: fichas.enDinamica,
   procedencia: procedenciaFicha,
+  cargo: fichas.cargo,
+  capitan: fichas.capitan,
   // La de hoy (GH-230)
   lesion: lesionEn(hoySql),
 }
@@ -177,13 +189,15 @@ async function dorsalEnUso(plantillaId: string, dorsal: number, jugadorId?: stri
   return new ErrorApi(409, 'dorsal_en_uso', mensaje, [{ campo: 'dorsal', mensaje }])
 }
 
+type TipoFicha = (typeof tipoFicha.enumValues)[number]
+
 // Lo que impide darle al jugador una ficha en la plantilla: cualquier ficha suya en ella o, si la
 // nueva es propia, su ficha propia de la temporada en otra plantilla
 async function fichaQueImpide(
   jugadorId: string,
   plantillaId: string,
   temporada: string,
-  tipo: 'propia' | 'invitado',
+  tipo: TipoFicha,
 ) {
   const [ficha] = await db
     .select({
@@ -216,7 +230,9 @@ function errorFichaEnTemporada(
   plantillaId: string,
   temporada: string,
 ) {
-  const como = ficha.tipo === 'invitado' ? ' como invitado' : ''
+  const como = { propia: '', invitado: ' como invitado', tecnico: ' en el cuerpo técnico' }[
+    ficha.tipo
+  ]
   const mensaje =
     ficha.plantillaId === plantillaId
       ? `${ficha.nombre} ya está en esta plantilla${como}${ficha.activo ? '' : ' (de baja: puedes reactivarlo)'}`
@@ -227,8 +243,9 @@ function errorFichaEnTemporada(
 // Su ficha propia de la temporada (activa o de baja), si la tiene
 async function fichaPropia(jugadorId: string, temporada: string) {
   const [ficha] = await db
-    .select({ plantillaId: fichas.plantillaId })
+    .select({ plantillaId: fichas.plantillaId, plantilla: plantillas.nombre })
     .from(fichas)
+    .innerJoin(plantillas, eq(plantillas.id, fichas.plantillaId))
     .where(
       and(
         eq(fichas.jugadorId, jugadorId),
@@ -293,6 +310,19 @@ const CuerpoAlta = z.union([
     })
     .strict()
     .openapi({ title: 'Invitado nuevo en el club' }),
+  z
+    .object({ tecnico: z.literal(true), jugadorId: EsquemaUuid, cargo: EsquemaCargo })
+    .strict()
+    .openapi({ title: 'Cuerpo técnico, del club' }),
+  z
+    .object({
+      tecnico: z.literal(true),
+      nombre: EsquemaTexto('El nombre'),
+      apellidos: EsquemaTexto('Los apellidos').nullish(),
+      cargo: EsquemaCargo,
+    })
+    .strict()
+    .openapi({ title: 'Cuerpo técnico, nuevo en el club' }),
 ])
 
 const CuerpoEdicion = z
@@ -312,6 +342,14 @@ const CuerpoEdicion = z
       .openapi({ description: 'Solo de los invitados: si va a los entrenos y tiene multas' }),
     procedencia: EsquemaProcedencia.optional().openapi({
       description: 'Solo de los invitados sin ficha propia en el club esa temporada',
+    }),
+    tipo: z.enum(['propia', 'tecnico']).optional().openapi({
+      description:
+        'Pasa de jugador a cuerpo técnico (con su `cargo`; pierde el dorsal y la posición) o al revés. No se aplica a los invitados',
+    }),
+    cargo: EsquemaCargo.optional().openapi({ description: 'Solo del cuerpo técnico' }),
+    capitan: z.boolean().optional().openapi({
+      description: 'Solo de los jugadores con ficha propia: ni invitados ni cuerpo técnico',
     }),
   })
   .strict()
@@ -421,7 +459,7 @@ export const rutasJugadoresPlantilla = () =>
         tags: ['Jugadores'],
         summary: 'Añadir un jugador a la plantilla',
         description:
-          'Delegado o superior. Con `nombre`, da de alta un jugador nuevo en el club; con `jugadorId`, crea la ficha de un jugador que ya es del club. Un jugador tiene como máximo una ficha propia por temporada. Con `invitado: true`, la ficha es de invitado (GH-187): juega con la plantilla sin dejar la suya; `enDinamica` (por defecto false) indica si va también a los entrenos y tiene multas, y `procedencia` es obligatoria si no tiene ficha propia en el club esa temporada. El dorsal de un invitado puede repetirse.',
+          'Delegado o superior. Con `nombre`, da de alta un jugador nuevo en el club; con `jugadorId`, crea la ficha de un jugador que ya es del club. Un jugador tiene como máximo una ficha propia por temporada. Con `invitado: true`, la ficha es de invitado (GH-187): juega con la plantilla sin dejar la suya; `enDinamica` (por defecto false) indica si va también a los entrenos y tiene multas, y `procedencia` es obligatoria si no tiene ficha propia en el club esa temporada. El dorsal de un invitado puede repetirse. Con `tecnico: true` y su `cargo`, es del cuerpo técnico (GH-359): tiene multas, pero no entrenos ni partidos, y puede serlo en varias plantillas la misma temporada.',
         middleware: [requireRol('delegado')] as const,
         request: {
           params: ParamPlantilla,
@@ -437,13 +475,15 @@ export const rutasJugadoresPlantilla = () =>
       async (c) => {
         const datos = c.req.valid('json')
         const plantilla = c.var.plantilla
-        const tipo: 'propia' | 'invitado' = 'invitado' in datos ? 'invitado' : 'propia'
+        const tipo: TipoFicha =
+          'tecnico' in datos ? 'tecnico' : 'invitado' in datos ? 'invitado' : 'propia'
         const ficha = {
-          dorsal: datos.dorsal ?? null,
-          posicion: datos.posicion ?? null,
+          dorsal: 'tecnico' in datos ? null : (datos.dorsal ?? null),
+          posicion: 'tecnico' in datos ? null : (datos.posicion ?? null),
           tipo,
-          enDinamica: 'invitado' in datos ? datos.enDinamica : true,
+          enDinamica: 'invitado' in datos ? datos.enDinamica : tipo === 'propia',
           procedencia: 'invitado' in datos ? (datos.procedencia ?? null) : null,
+          cargo: 'tecnico' in datos ? datos.cargo : null,
         }
 
         if ('jugadorId' in datos) {
@@ -528,7 +568,7 @@ export const rutasJugadoresPlantilla = () =>
         tags: ['Jugadores'],
         summary: 'Editar un jugador de la plantilla',
         description:
-          'Delegado o superior. El nombre es del jugador y cambia en todas sus temporadas; dorsal, posición y `activo` son de su ficha en esta plantilla. `activo: false` da de baja y `activo: true` reactiva. `enDinamica` y `procedencia`, solo en los invitados: al apagar `enDinamica` se conservan sus asistencias y multas.',
+          'Delegado o superior. El nombre es del jugador y cambia en todas sus temporadas; dorsal, posición y `activo` son de su ficha en esta plantilla. `activo: false` da de baja y `activo: true` reactiva. `enDinamica` y `procedencia`, solo en los invitados: al apagar `enDinamica` se conservan sus asistencias y multas. `tipo` pasa a un jugador al cuerpo técnico (con `cargo`) o al revés: conserva sus multas y lo registrado en entrenos y partidos, y al pasar al cuerpo técnico deja libre su dorsal y ya no es capitán. `capitan` no altera las multas ya puestas.',
         middleware: [requireRol('delegado')] as const,
         request: {
           params: ParamPlantilla.extend(ParamJugador),
@@ -537,7 +577,7 @@ export const rutasJugadoresPlantilla = () =>
         responses: {
           200: json(EsquemaJugadorPlantilla, 'Jugador actualizado'),
           400: json(EsquemaError, 'Datos no válidos'),
-          409: json(EsquemaError, 'Dorsal en uso'),
+          409: json(EsquemaError, 'Dorsal en uso, o ya es jugador de otra plantilla esa temporada'),
           ...errores,
         },
       }),
@@ -546,13 +586,52 @@ export const rutasJugadoresPlantilla = () =>
         const { nombre, apellidos, ...cambiosFicha } = c.req.valid('json')
         const plantillaId = c.var.plantilla.id
         const actual = await jugadorDePlantilla(plantillaId, jid)
-        if (actual.tipo === 'propia') {
+        const noValido = (campo: string, mensaje: string) =>
+          new ErrorApi(400, 'validacion', mensaje, [{ campo, mensaje }])
+        if (actual.tipo !== 'invitado') {
           for (const campo of ['enDinamica', 'procedencia'] as const) {
             if (cambiosFicha[campo] !== undefined) {
-              const mensaje = 'Solo se cambia en los invitados'
-              throw new ErrorApi(400, 'validacion', mensaje, [{ campo, mensaje }])
+              throw noValido(campo, 'Solo se cambia en los invitados')
             }
           }
+        } else if (cambiosFicha.tipo) {
+          throw noValido('tipo', 'Un invitado no puede pasar al cuerpo técnico')
+        }
+        // Cuerpo técnico (GH-359): con cargo y sin dorsal ni posición
+        const tipo = cambiosFicha.tipo ?? actual.tipo
+        const cambiaTipo = tipo !== actual.tipo
+        if (tipo === 'tecnico') {
+          if (cambiosFicha.dorsal != null) {
+            throw noValido('dorsal', 'El cuerpo técnico no lleva dorsal')
+          }
+          if (cambiosFicha.posicion != null) {
+            throw noValido('posicion', 'El cuerpo técnico no tiene posición')
+          }
+          if (cambiaTipo && !cambiosFicha.cargo) throw noValido('cargo', 'Indica el cargo')
+        } else if (cambiosFicha.cargo !== undefined) {
+          throw noValido('cargo', 'Solo el cuerpo técnico tiene cargo')
+        }
+        if (cambiosFicha.capitan && tipo !== 'propia') {
+          throw noValido('capitan', 'Solo puede ser capitán un jugador de la plantilla')
+        }
+        const alCambiarTipo = !cambiaTipo
+          ? {}
+          : tipo === 'tecnico'
+            ? { dorsal: null, posicion: null, enDinamica: false, capitan: false }
+            : { cargo: null, enDinamica: true }
+        const yaEsJugador = async () => {
+          const otra = await fichaPropia(jid, c.var.plantilla.temporada)
+          return otra
+            ? new ErrorApi(
+                409,
+                'ficha_en_temporada',
+                `${actual.nombre} ya es jugador de ${otra.plantilla} en la temporada ${c.var.plantilla.temporada}`,
+              )
+            : null
+        }
+        if (cambiaTipo && tipo === 'propia') {
+          const error = await yaEsJugador()
+          if (error) throw error
         }
 
         try {
@@ -563,7 +642,7 @@ export const rutasJugadoresPlantilla = () =>
             if (Object.values(cambiosFicha).some((v) => v !== undefined)) {
               await tx
                 .update(fichas)
-                .set(cambiosFicha)
+                .set({ ...cambiosFicha, ...alCambiarTipo })
                 .where(and(eq(fichas.plantillaId, plantillaId), eq(fichas.jugadorId, jid)))
             }
           })
@@ -572,6 +651,10 @@ export const rutasJugadoresPlantilla = () =>
           const dorsal = cambiosFicha.dorsal === undefined ? actual.dorsal : cambiosFicha.dorsal
           if (restriccionViolada(error) === 'fichas_dorsal_unico_activos' && dorsal !== null) {
             throw await dorsalEnUso(plantillaId, dorsal, jid)
+          }
+          // Otra petición lo ha hecho jugador de otra plantilla mientras tanto
+          if (restriccionViolada(error) === 'fichas_una_propia_por_temporada') {
+            throw (await yaEsJugador()) ?? error
           }
           throw error
         }
@@ -666,6 +749,8 @@ export const rutasJugadoresClub = () =>
             tipo: fichas.tipo,
             enDinamica: fichas.enDinamica,
             procedencia: procedenciaFicha,
+            cargo: fichas.cargo,
+            capitan: fichas.capitan,
           })
           .from(fichas)
           .innerJoin(plantillas, eq(plantillas.id, fichas.plantillaId))

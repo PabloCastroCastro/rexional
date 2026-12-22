@@ -145,6 +145,8 @@ describe('añadir jugadores desde la federación', () => {
     tipo: 'propia',
     enDinamica: true,
     procedencia: null,
+    cargo: null,
+    capitan: false,
     lesion: null,
   }
   const IAGO: JugadorPlantilla = { ...HUGO, jugadorId: 'j5', nombre: 'Iago', apellidos: null }
@@ -156,7 +158,7 @@ describe('añadir jugadores desde la federación', () => {
     manejadores['POST /api/plantillas/p1/jugadores/lote'] = () => json([HUGO, HUGO], 201)
     abrir('/plantillas/p1/jugadores')
     await userEvent.click(await screen.findByRole('button', { name: 'Añadir' }))
-    const hoja = screen.getByRole('dialog', { name: 'Añadir jugador' })
+    const hoja = screen.getByRole('dialog', { name: 'Añadir a la plantilla' })
     await userEvent.click(within(hoja).getByRole('button', { name: 'Desde la federación' }))
     await userEvent.upload(
       within(hoja).getByLabelText('Archivo de la ficha del equipo en PDF'),
@@ -189,7 +191,7 @@ describe('añadir jugadores desde la federación', () => {
     manejadores[LEER] = () => json(leida('2026-27'))
     abrir('/plantillas/p1/jugadores')
     await userEvent.click(await screen.findByRole('button', { name: 'Añadir' }))
-    const hoja = screen.getByRole('dialog', { name: 'Añadir jugador' })
+    const hoja = screen.getByRole('dialog', { name: 'Añadir a la plantilla' })
     await userEvent.click(within(hoja).getByRole('button', { name: 'Desde la federación' }))
     await userEvent.upload(
       within(hoja).getByLabelText('Archivo de la ficha del equipo en PDF'),

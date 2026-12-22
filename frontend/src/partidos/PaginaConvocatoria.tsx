@@ -9,7 +9,7 @@ import { Cargando } from '../componentes/Cargando'
 import { useConfirmacion } from '../componentes/Confirmacion'
 import { EstadoVacio } from '../componentes/EstadoVacio'
 import { textoFecha } from '../entrenos/datos'
-import { BuscadorInvitables, MarcaInvitado } from '../jugadores/BuscadorInvitables'
+import { BuscadorInvitables, MarcaCapitan, MarcaInvitado } from '../jugadores/BuscadorInvitables'
 import {
   CLAVE_JUGADORES,
   type JugadorInvitable,
@@ -170,6 +170,7 @@ function Seleccion({ partido }: { partido: Partido }) {
             <span className={estilos.nombre}>
               {/* El sancionado para este partido, tachado (GH-248); lo dice el texto de debajo */}
               <span className={j.sancion ? estilos.tachado : undefined}>{nombreCompleto(j)}</span>
+              {j.capitan && <MarcaCapitan />}
               {j.tipo === 'invitado' && <MarcaInvitado />}
               {/* De baja y ya convocado: raro, pero hay que verlo */}
               {!j.activo && <span className={estilos.secundario}> · baja</span>}

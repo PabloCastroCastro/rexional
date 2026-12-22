@@ -90,6 +90,9 @@ Este documento recoge todas las decisiones funcionales, técnicas y de organizac
 - El dorsal es único entre los jugadores activos de una misma plantilla.
 - Un jugador tiene como máximo una ficha propia por temporada.
 - **Invitados** (ciclo 13): jugadores con ficha propia en otra plantilla del club esa temporada, o de fuera (club asociado, a prueba). Se añaden desde «Añadir jugador», en la pestaña «Invitado», o al convocarlos o importar el acta. Llevan su procedencia y el interruptor «En la dinámica del equipo»: apagado, solo partidos; encendido, también entrenos y multas. Salen aparte, en un apartado «Invitados», y cuentan en las estadísticas de la plantilla marcados con su procedencia.
+- **Cuerpo técnico en la plantilla** (GH-359): entrenadores, delegados y demás, con su cargo y sin dorsal ni posición. Tienen multas como cualquier jugador, pero no salen en los entrenos, las convocatorias ni las estadísticas. Se añaden desde «Añadir», eligiendo «Cuerpo técnico», y van en su propio bloque. Al editar se puede pasar de jugador a cuerpo técnico o al revés, y se conserva lo registrado. Una persona puede serlo en varias plantillas la misma temporada, también si es jugador de otra. No da ningún rol en la app.
+- **Capitanes** (GH-360): uno o varios jugadores con ficha propia, por plantilla y temporada. Se marcan al editar al jugador y llevan una «C» junto al nombre en Plantilla, en su ficha y en la convocatoria (no en el mensaje de WhatsApp).
+- **Historial de cada jugador** (GH-361), en dos páginas a las que se llega desde su ficha: sus entrenos por meses (asistió, faltó, justificada con su motivo, sin registrar o sin pasar lista) y sus partidos jugados (titular o suplente con sus minutos, convocado, no convocado o sin convocatoria, y si estaba lesionado o sancionado). El rol jugador solo ve el suyo; el cuerpo técnico no tiene.
 - Lista ordenada por dorsal y, a igualdad, por apellidos y nombre (quien no tiene apellidos, por su nombre). En cada jugador se muestra su porcentaje de asistencia y su deuda de multas pendiente (cuando existan esos módulos).
 
 ### 2.3 Entrenamientos y asistencia
@@ -122,6 +125,7 @@ Este documento recoge todas las decisiones funcionales, técnicas y de organizac
 - El motivo y el importe se **copian** en la multa: cambiar el catálogo no altera multas pasadas.
 - Marcar una multa como cobrada (guarda la fecha de pago; una multa está cobrada si y solo si tiene fecha de pago) o deshacerlo. Saldar de una vez todas las multas pendientes de un jugador.
 - Resumen: total pendiente de cobro, total en caja (cobrado) y deuda por jugador ordenada de mayor a menor.
+- **Multas de los capitanes** (GH-360): el entrenador o superior decide en la configuración si pagan el doble (por defecto, no). Entonces, al poner a un capitán una multa del catálogo se propone el doble, y se puede cambiar; en «otro» se queda el importe escrito. No altera las multas ya puestas. Una plantilla nueva toma el valor de la anterior.
 - **Multas opcionales por plantilla**: el entrenador o superior las desactiva cuando no aplican (por ejemplo, en alevines). Desactivadas, no se ven la pestaña Multas ni las deudas y la API no deja cambiar nada; lo que hubiera se conserva y vuelve al reactivarlas. Una plantilla nueva toma el valor de su plantilla anterior.
 - Las multas y la caja son de cada plantilla, así que **se reinician cada temporada**. Las pendientes de una temporada anterior siguen en su plantilla y se pueden consultar y cobrar.
 
@@ -376,6 +380,7 @@ Una categoría del club en una temporada. Es la unidad de trabajo.
 | plantilla_anterior_id | uuid → plantillas | nullable, set null. La misma plantilla en la temporada anterior; del mismo club y de una temporada anterior (validado en el servicio) |
 | creado_por | uuid → user | |
 | multas_activas | boolean | por defecto true; false si la plantilla no usa multas |
+| capitanes_pagan_doble | boolean | por defecto false; true si las multas del catálogo a los capitanes son por el doble (GH-360) |
 | horas_limite_respuesta | smallint | de 0 a 72, por defecto 0: horas antes del inicio de un entreno hasta las que los jugadores pueden responder si van (GH-204) |
 | created_at | timestamptz | |
 
@@ -413,9 +418,11 @@ La participación de un jugador en una plantilla (una temporada).
 | dorsal | smallint | 0–99, nullable. Único por plantilla entre las propias activas (índice parcial) |
 | posicion | enum `portero, defensa, centrocampista, delantero` | nullable |
 | activo | boolean | por defecto true (baja lógica) |
-| tipo | enum `propia, invitado` | por defecto `propia`. Invitado: juega con la plantilla sin dejar la suya (GH-187) |
-| en_dinamica | boolean | por defecto true; siempre true en las propias (check). En un invitado, false si solo viene a los partidos: no sale en los entrenos ni tiene multas, y lo que ya tenía se conserva |
+| tipo | enum `propia, invitado, tecnico` | por defecto `propia`. Invitado: juega con la plantilla sin dejar la suya (GH-187). Técnico: es del cuerpo técnico, con multas y sin entrenos ni partidos (GH-359); sin dorsal ni posición (check) |
+| en_dinamica | boolean | por defecto true; siempre true en las propias (check). En un invitado, false si solo viene a los partidos: no sale en los entrenos ni tiene multas, y lo que ya tenía se conserva. En el cuerpo técnico, siempre false (check), aunque sí tiene multas |
 | procedencia | text | nullable, solo en invitados: de dónde viene si no tiene ficha propia en el club esa temporada («Club asociado: X», «A prueba»). Si la tiene, la procedencia es esa plantilla y no se guarda |
+| cargo | text | Obligatorio en el cuerpo técnico y null en el resto (check): «Entrenador», «Delegado»… Solo informa |
+| capitan | boolean | por defecto false; solo en las propias (check). Puede haber varios (GH-360) |
 | created_at | timestamptz | |
 
 ### entrenos
@@ -691,6 +698,7 @@ Prefijo `/api`. JSON. Todas las rutas de la plantilla cuelgan de `/plantillas`, 
 | | `GET /plantillas/:id` · `PATCH /plantillas/:id` (nombre, categoría) | Miembro · Entrenador |
 | | `DELETE /plantillas/:id` (con confirmación del nombre; borra también sus datos) | Administrador del club |
 | Jugadores | `GET /plantillas/:id/jugadores?activos=` (fichas con los datos del jugador) | Miembro (jugador: asistencia y deuda solo suyas) |
+| | `GET /plantillas/:id/jugadores/:jid/entrenos` · `GET /plantillas/:id/jugadores/:jid/partidos` (historial del jugador) | Miembro (jugador: solo el suyo) |
 | | `POST /plantillas/:id/jugadores` (jugador nuevo o `jugador_id` existente del club) · `PATCH /plantillas/:id/jugadores/:jid` | Delegado |
 | | `POST /plantillas/:id/jugadores/lote` (varios con ficha propia, sin dorsal; todos o ninguno; GH-197) | Delegado |
 | Entrenos | `GET /plantillas/:id/horario` | Miembro |
@@ -812,6 +820,7 @@ Una issue está terminada cuando: cumple sus criterios de aceptación en el ento
 | 13 · Jugadores invitados | Convocar y, si el entrenador quiere, meter en la dinámica del equipo a jugadores de otra plantilla, de un club asociado o a prueba | v1.7.0, con GH-187, GH-188 y GH-189 |
 | 14 · Cambio de temporada | Crear las plantillas de la temporada nueva a partir de las de la anterior | antes de la temporada 2027-28, prevista |
 | 15 · Diseño | Pulido visual de todas las pestañas: Plantilla, Entrenos, Partidos, Multas y Más | v1.12.0, con GH-250 a GH-298 y GH-213 |
+| 16 · Cuerpo técnico, capitanes e historial | El cuerpo técnico en la plantilla, con multas y sin entrenos ni convocatorias; los capitanes, y el historial de entrenos y partidos de cada jugador | v1.13.0, con GH-359, GH-360 y GH-361 |
 
 Versión publicada en los ciclos ya cerrados y prevista en el resto. Los ciclos 1 a 3 no tuvieron release propia: se publicaron juntos en la v1.0.0. Lo que queda abierto de un ciclo ya publicado sale en la release siguiente a terminarlo.
 
@@ -854,6 +863,7 @@ Fuera de los ciclos, el rediseño de la interfaz salió en la v1.10.0: la ficha 
 | Ciclo 13 · Jugadores invitados | Convocar y, si el entrenador quiere, meter en la dinámica del equipo a jugadores de otra plantilla del club (juveniles, equipo B), de un club asociado o a prueba (v1.7.0, con GH-187, GH-188 y GH-189) |
 | Ciclo 14 · Cambio de temporada | Crear las plantillas de la temporada nueva a partir de las de la anterior, copiando jugadores y cuerpo técnico (antes de la temporada 2027-28) |
 | Ciclo 15 · Diseño | Pulido visual de las pantallas, empezando por Plantilla, Entrenos y Partidos: estados sobre el dorsal, nombres que no se cortan, color solo en lo marcado, barra fija con el progreso, guardado fiable, asistencia por entreno y por mes, horario como resumen, biblioteca de ejercicios por categorías, partidos con marcador y racha, ficha del partido en Previa y Partido, y convocatoria por líneas (v1.12.0) |
+| Ciclo 16 · Cuerpo técnico, capitanes e historial | El cuerpo técnico en la plantilla, con multas y sin entrenos ni convocatorias; los capitanes, y el historial de entrenos y partidos de cada jugador (v1.13.0) |
 
 ### 11.3 Issues
 
@@ -2848,6 +2858,67 @@ Configuración es una sola página de más de 3.000 px con siete secciones: Esta
 - [ ] La pestaña elegida va en la dirección, para volver a ella
 - [ ] Las secciones no cambian por dentro
 - [ ] Test
+
+---
+
+### Milestone: Ciclo 16 · Cuerpo técnico, capitanes e historial
+
+Creado el 2026-12-22 a petición del entrenador, por orden de importancia.
+
+#### GH-359
+**Título:** Cuerpo técnico en la plantilla: con multas, sin entrenos ni convocatorias
+**Etiquetas:** feature, db, backend, frontend
+
+Los entrenadores y el resto del cuerpo técnico son parte de la plantilla y pueden recibir multas, pero no se les pasa lista ni se les convoca. Hoy solo se les puede multar dándolos de alta como jugadores, y entonces salen en todas las listas. Sigue a GH-187.
+
+**Criterios de aceptación**
+- [ ] La ficha admite un tercer tipo, `tecnico`, además de `propia` e `invitado`, con un cargo («Entrenador», «Segundo entrenador», «Preparador físico», «Delegado»… o texto libre) y sin dorsal, posición ni capitanía. Las fichas que ya existen no cambian
+- [ ] Una persona puede ser cuerpo técnico en varias plantillas de la misma temporada, y también si tiene ficha propia de jugador en otra. Un jugador-entrenador sigue siendo jugador en su plantilla: una sola ficha en cada una
+- [ ] Sale en las multas como cualquier jugador: poner, cobrar y saldar, filtro de la lista, caja, informe en PDF y mensaje de WhatsApp
+- [ ] No sale en los entrenos: ni al pasar lista, ni en «¿Quién va?» y sus recuentos, ni en el porcentaje de asistencia
+- [ ] No sale en la convocatoria ni en «De otras plantillas», ni al emparejar el acta, ni en las estadísticas. La API también rechaza convocarlo o registrarle asistencia
+- [ ] En Plantilla, bloque aparte «Cuerpo técnico · N», con el cargo en la segunda línea y la multa pendiente; no cuenta en «Activos». Su ficha muestra las multas y las temporadas, sin partidos, entrenos ni lesiones
+- [ ] En «Añadir», un selector Jugador / Cuerpo técnico (persona nueva o que ya es del club), sin otro botón aparte
+- [ ] Al editar se puede pasar de jugador a cuerpo técnico y al revés. Se conservan sus multas y lo que ya tenga registrado en entrenos y partidos; al pasar a cuerpo técnico se libera su dorsal. Volver a jugador respeta la regla de una ficha propia por temporada
+- [ ] Baja y reactivación como los jugadores
+- [ ] Es independiente del acceso a la app: no da ningún rol ni necesita cuenta
+- [ ] Delegado o superior
+- [ ] Migración y tests
+
+#### GH-360
+**Título:** Capitanes de la plantilla y multas dobles
+**Etiquetas:** feature, db, backend, frontend
+
+Saber quiénes son los capitanes de la plantilla. En algunos equipos, además, los capitanes pagan el doble en las multas.
+
+**Criterios de aceptación**
+- [ ] La ficha propia de un jugador se puede marcar como capitán, con un interruptor al editarlo. Puede haber varios y vale para esa plantilla y temporada. Ni los invitados ni el cuerpo técnico pueden serlo
+- [ ] Una «C» junto al nombre en Plantilla, en la ficha del jugador y en la convocatoria, con el texto «Capitán» para el lector de pantalla. El mensaje de WhatsApp de la convocatoria no cambia
+- [ ] Ajuste por plantilla «Los capitanes pagan: igual / doble», por defecto igual; lo cambia el entrenador o superior en la configuración de la plantilla y solo se ve con las multas activas
+- [ ] Con «doble», al poner una multa del catálogo a un capitán, de cualquier motivo, el importe propuesto es el doble del catálogo, con el aviso «Doble por capitán», y se puede cambiar. Si se cambia de jugador o de motivo, se recalcula. La API aplica lo mismo si no se indica el importe
+- [ ] En «Otro…» se queda el importe escrito, sin doblar
+- [ ] Nombrar o quitar a un capitán, o cambiar el ajuste, no altera las multas ya puestas
+- [ ] Capitán: delegado o superior
+- [ ] Migración y tests
+
+#### GH-361
+**Título:** Historial de entrenos y partidos de cada jugador
+**Etiquetas:** feature, backend, frontend
+
+Saber a qué entrenos fue y a cuáles faltó un jugador, y en qué partidos fue convocado, titular o suplente. Los datos ya se guardan, pero la ficha solo muestra los totales. Va en páginas aparte para no llenar la ficha.
+
+**Criterios de aceptación**
+- [ ] En la ficha del jugador, solo dos enlaces nuevos: «Ver sus entrenos», en Entrenos, y «Ver sus partidos», en Partidos
+- [ ] Entrenos: todos los pasados de la plantilla, por meses y del más reciente al más antiguo, con su estado (asistió, faltó o justificada con su motivo) y el resumen de cada mes
+- [ ] Un entreno con la lista pasada en el que no está registrado sale como «Sin registrar», y uno sin lista, como «Sin pasar lista»; ninguno cuenta como falta
+- [ ] Partidos: todos los jugados, del más reciente al más antiguo, con el rival, el resultado y su situación: titular o suplente con sus minutos, suplente que no jugó, convocado (si no hay alineación) o no convocado, y si entonces estaba lesionado o sancionado. Cada uno abre su partido
+- [ ] Arriba, el resumen: «Convocado N de M · Titular N · Suplente N»; M son los partidos con convocatoria
+- [ ] Un partido sin convocatoria guardada sale como «Sin convocatoria», no como no convocado
+- [ ] Delegado o superior, de cualquier jugador; el rol jugador, solo lo suyo, también en la API
+- [ ] También en los invitados, con lo que tengan; el cuerpo técnico no tiene estas páginas
+- [ ] Tests
+
+GH-148 (informe del jugador en PDF) puede usar después estos mismos datos.
 
 ---
 

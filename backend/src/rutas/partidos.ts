@@ -127,6 +127,7 @@ const EsquemaJugadorConvocatoria = z
       .string()
       .nullable()
       .openapi({ description: 'De los invitados, de dónde vienen', example: 'Juvenil A' }),
+    capitan: z.boolean(),
     convocado: z.boolean(),
     titular: z
       .boolean()
@@ -323,6 +324,7 @@ export async function detallePartido(plantillaId: string, partidoId: string) {
       activo: fichas.activo,
       tipo: fichas.tipo,
       procedencia: procedenciaFicha,
+      capitan: fichas.capitan,
       convocado: sql<boolean>`${convocados.jugadorId} is not null`,
       titular: participaciones.titular,
       minutos: participaciones.minutos,
@@ -345,7 +347,11 @@ export async function detallePartido(plantillaId: string, partidoId: string) {
     .where(
       and(
         eq(fichas.plantillaId, plantillaId),
-        or(eq(fichas.activo, true), sql`${convocados.jugadorId} is not null`),
+        // El cuerpo técnico no se convoca (GH-359), salvo si ya lo estaba cuando era jugador
+        or(
+          and(eq(fichas.activo, true), ne(fichas.tipo, 'tecnico')),
+          sql`${convocados.jugadorId} is not null`,
+        ),
       ),
     )
     .orderBy(
@@ -695,14 +701,17 @@ export const rutasPartidos = () =>
                 and(
                   eq(fichas.plantillaId, plantillaId),
                   inArray(fichas.jugadorId, lista),
-                  or(eq(fichas.activo, true), sql`${convocados.jugadorId} is not null`),
+                  or(
+                    and(eq(fichas.activo, true), ne(fichas.tipo, 'tecnico')),
+                    sql`${convocados.jugadorId} is not null`,
+                  ),
                 ),
               )
             if (convocables.length !== lista.length) {
               throw new ErrorApi(
                 400,
                 'jugador_no_convocable',
-                'Solo se convoca a jugadores con ficha activa en la plantilla o en otra del club',
+                'Solo se convoca a jugadores con ficha activa en la plantilla o en otra del club, no al cuerpo técnico',
               )
             }
           }

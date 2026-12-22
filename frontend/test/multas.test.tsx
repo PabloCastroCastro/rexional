@@ -35,6 +35,8 @@ const JUGADORES: JugadorPlantilla[] = [
     tipo: 'propia',
     enDinamica: true,
     procedencia: null,
+    cargo: null,
+    capitan: false,
     lesion: null,
   },
   {
@@ -47,6 +49,8 @@ const JUGADORES: JugadorPlantilla[] = [
     tipo: 'propia',
     enDinamica: true,
     procedencia: null,
+    cargo: null,
+    capitan: false,
     lesion: null,
   },
 ]
@@ -426,6 +430,7 @@ describe('multas desactivadas en la plantilla', () => {
         nombre: 'Senior',
         categoria: 'sénior',
         multasActivas: false,
+        capitanesPaganDoble: false,
         horasLimiteRespuesta: 0,
         ...REGLAS_POR_DEFECTO,
       },

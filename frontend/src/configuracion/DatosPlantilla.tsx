@@ -13,6 +13,7 @@ type PlantillaEditable = {
   nombre: string
   categoria: string
   multasActivas: boolean
+  capitanesPaganDoble: boolean
   horasLimiteRespuesta: number
   amarillasCiclo: number
   partidosRoja: number
@@ -55,6 +56,7 @@ export function DatosPlantilla({
   const [nombre, setNombre] = useState(plantilla.nombre)
   const [categoria, setCategoria] = useState(plantilla.categoria)
   const [multasActivas, setMultasActivas] = useState(plantilla.multasActivas)
+  const [capitanesDoble, setCapitanesDoble] = useState(plantilla.capitanesPaganDoble)
   const [horas, setHoras] = useState(String(plantilla.horasLimiteRespuesta))
   const [reglas, setReglas] = useState(() => reglasDe(plantilla))
   const [errores, setErrores] = useState<Record<string, string>>({})
@@ -65,6 +67,7 @@ export function DatosPlantilla({
     setNombre(plantilla.nombre)
     setCategoria(plantilla.categoria)
     setMultasActivas(plantilla.multasActivas)
+    setCapitanesDoble(plantilla.capitanesPaganDoble)
     setHoras(String(plantilla.horasLimiteRespuesta))
     setReglas({
       amarillasCiclo: String(plantilla.amarillasCiclo),
@@ -76,6 +79,7 @@ export function DatosPlantilla({
     plantilla.nombre,
     plantilla.categoria,
     plantilla.multasActivas,
+    plantilla.capitanesPaganDoble,
     plantilla.horasLimiteRespuesta,
     plantilla.amarillasCiclo,
     plantilla.partidosRoja,
@@ -91,6 +95,7 @@ export function DatosPlantilla({
             nombre: nombre.trim(),
             categoria: categoria.trim(),
             multasActivas,
+            capitanesPaganDoble: capitanesDoble,
             horasLimiteRespuesta: Number(horas),
             amarillasCiclo: Number(reglas.amarillasCiclo),
             partidosRoja: Number(reglas.partidosRoja),
@@ -118,6 +123,7 @@ export function DatosPlantilla({
     nombre.trim() !== plantilla.nombre ||
     categoria.trim() !== plantilla.categoria ||
     multasActivas !== plantilla.multasActivas ||
+    capitanesDoble !== plantilla.capitanesPaganDoble ||
     Number(horas) !== plantilla.horasLimiteRespuesta ||
     REGLAS.some(({ campo }) => Number(reglas[campo]) !== plantilla[campo])
 
@@ -177,6 +183,21 @@ export function DatosPlantilla({
           </span>
         </span>
       </label>
+      {multasActivas && (
+        <label className={estilos.interruptor}>
+          <input
+            type="checkbox"
+            checked={capitanesDoble}
+            onChange={(e) => setCapitanesDoble(e.target.checked)}
+          />
+          <span>
+            Los capitanes pagan el doble
+            <span className={estilos.descripcion}>
+              En las multas del catálogo que pongas a partir de ahora; el importe se puede cambiar.
+            </span>
+          </span>
+        </label>
+      )}
       <Campo
         etiqueta="Hora límite para responder a los entrenos"
         type="number"

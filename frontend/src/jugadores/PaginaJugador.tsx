@@ -12,7 +12,7 @@ import { euros, useMultas } from '../multas/datos'
 import { useEstadisticas, useTrayectoriaEstadisticas } from '../partidos/datos'
 import { usePlantillaActiva } from '../plantillas/PlantillaActiva'
 import { useBajaYReactivacion } from './acciones'
-import { MarcaInvitado } from './BuscadorInvitables'
+import { MarcaCapitan, MarcaInvitado } from './BuscadorInvitables'
 import {
   type JugadorPlantilla,
   nombreCompleto,
@@ -30,7 +30,7 @@ import {
   HojaLesion,
   useLesiones,
 } from './Lesiones'
-import { Dorsal } from './PaginaPlantilla'
+import { Dorsal, InsigniaTecnico } from './PaginaPlantilla'
 import {
   FranjaSancion,
   HojaCorregirSancion,
@@ -108,13 +108,17 @@ export function PaginaJugador() {
     tipo: ficha.tipo,
     enDinamica: ficha.enDinamica,
     procedencia: ficha.procedencia,
+    cargo: ficha.cargo,
+    capitan: ficha.capitan,
     lesion: lesionActual,
   }
+  // El cuerpo técnico (GH-359): multas y temporadas, sin partidos, entrenos ni lesiones
+  const tecnico = jugador.tipo === 'tecnico'
   const gestiona = puedeGestionarJugadores(plantilla)
   // Sin fila (no ha jugado, o es un invitado sin minutos), todo a cero
   const suyas = estadisticas.data?.jugadores.find((j) => j.jugadorId === jugadorId)
   // Arriba lo jugado; abajo lo que ha hecho en el campo
-  const estadisticasPartidos = estadisticas.data && (
+  const estadisticasPartidos = !tecnico && estadisticas.data && (
     <section className={estilos.seccion} aria-labelledby="partidos">
       <h2 id="partidos">Partidos</h2>
       <div className={estilos.dosFilas}>
@@ -135,6 +139,10 @@ export function PaginaJugador() {
           ]}
         />
       </div>
+      <Link className={estilos.enlaceHistorial} to={`${lista}/${jugadorId}/partidos`}>
+        {plantilla.jugadorId === jugadorId ? 'Ver tus partidos' : 'Ver sus partidos'}
+        <ChevronRight aria-hidden size={18} />
+      </Link>
     </section>
   )
 
@@ -143,12 +151,19 @@ export function PaginaJugador() {
       {volver}
 
       <div className={estilos.ficha}>
-        <Dorsal dorsal={jugador.dorsal} />
+        {tecnico ? <InsigniaTecnico /> : <Dorsal dorsal={jugador.dorsal} />}
         <div className={estilos.texto}>
-          <h1>{nombreCompleto(jugador)}</h1>
+          <h1>
+            {nombreCompleto(jugador)}
+            {jugador.capitan && <MarcaCapitan />}
+          </h1>
           <span className={estilos.secundario}>
             {[
-              jugador.posicion ? POSICIONES[jugador.posicion] : 'Sin posición',
+              tecnico
+                ? jugador.cargo
+                : jugador.posicion
+                  ? POSICIONES[jugador.posicion]
+                  : 'Sin posición',
               jugador.tipo === 'invitado' && textoInvitado(jugador),
               jugador.tipo === 'invitado' &&
                 (jugador.enDinamica ? 'En la dinámica' : 'Solo partidos'),
@@ -171,10 +186,10 @@ export function PaginaJugador() {
         )}
       </div>
 
-      {lesionActual && (
+      {!tecnico && lesionActual && (
         <FranjaLesion lesion={lesionActual} gestiona={gestiona} alEditar={setEdicionLesion} />
       )}
-      {misSanciones && (
+      {!tecnico && misSanciones && (
         <FranjaSancion
           sanciones={misSanciones}
           gestiona={gestiona}
@@ -184,10 +199,14 @@ export function PaginaJugador() {
 
       {estadisticasPartidos}
 
-      {asistencia && (
+      {!tecnico && asistencia && (
         <section className={estilos.seccion} aria-labelledby="entrenos">
           <h2 id="entrenos">Entrenos</h2>
           <AsistenciaEntrenos {...asistencia} />
+          <Link className={estilos.enlaceHistorial} to={`${lista}/${jugadorId}/entrenos`}>
+            {plantilla.jugadorId === jugadorId ? 'Ver tus entrenos' : 'Ver sus entrenos'}
+            <ChevronRight aria-hidden size={18} />
+          </Link>
         </section>
       )}
 
@@ -239,8 +258,12 @@ export function PaginaJugador() {
                   </strong>
                   <span className={estilos.secundario}>
                     {[
-                      f.dorsal === null ? 'Sin dorsal' : `Dorsal ${f.dorsal}`,
-                      f.posicion ? POSICIONES[f.posicion] : null,
+                      ...(f.tipo === 'tecnico'
+                        ? [f.cargo]
+                        : [
+                            f.dorsal === null ? 'Sin dorsal' : `Dorsal ${f.dorsal}`,
+                            f.posicion ? POSICIONES[f.posicion] : null,
+                          ]),
                       f.activo ? null : 'de baja',
                     ]
                       .filter(Boolean)
@@ -261,11 +284,11 @@ export function PaginaJugador() {
         </ul>
       </section>
 
-      {gestiona && <HistorialLesiones historial={lesiones.data?.historial ?? []} />}
+      {gestiona && !tecnico && <HistorialLesiones historial={lesiones.data?.historial ?? []} />}
 
       {gestiona && (
         <div className={estilos.accionFinal}>
-          {jugador.activo && !lesionActual && lesiones.isSuccess && (
+          {jugador.activo && !tecnico && !lesionActual && lesiones.isSuccess && (
             <Boton
               variante="secundario"
               icono={<IconoEstado estado="lesion" size={18} />}

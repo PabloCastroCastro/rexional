@@ -1078,7 +1078,7 @@ export interface paths {
         head?: never;
         /**
          * Cambiar el nombre, la categoría, si usa multas o la hora límite de respuesta
-         * @description Entrenador o superior. La temporada no se modifica. Desactivar las multas las oculta y bloquea sin borrar nada: al reactivarlas vuelven como estaban.
+         * @description Entrenador o superior. La temporada no se modifica. Desactivar las multas las oculta y bloquea sin borrar nada: al reactivarlas vuelven como estaban. Cambiar `capitanesPaganDoble` no altera las multas ya puestas.
          */
         patch: {
             parameters: {
@@ -1095,6 +1095,7 @@ export interface paths {
                         nombre?: string;
                         categoria?: string;
                         multasActivas?: boolean;
+                        capitanesPaganDoble?: boolean;
                         horasLimiteRespuesta?: number;
                         amarillasCiclo?: number;
                         partidosRoja?: number;
@@ -1226,7 +1227,7 @@ export interface paths {
         put?: never;
         /**
          * Añadir un jugador a la plantilla
-         * @description Delegado o superior. Con `nombre`, da de alta un jugador nuevo en el club; con `jugadorId`, crea la ficha de un jugador que ya es del club. Un jugador tiene como máximo una ficha propia por temporada. Con `invitado: true`, la ficha es de invitado (GH-187): juega con la plantilla sin dejar la suya; `enDinamica` (por defecto false) indica si va también a los entrenos y tiene multas, y `procedencia` es obligatoria si no tiene ficha propia en el club esa temporada. El dorsal de un invitado puede repetirse.
+         * @description Delegado o superior. Con `nombre`, da de alta un jugador nuevo en el club; con `jugadorId`, crea la ficha de un jugador que ya es del club. Un jugador tiene como máximo una ficha propia por temporada. Con `invitado: true`, la ficha es de invitado (GH-187): juega con la plantilla sin dejar la suya; `enDinamica` (por defecto false) indica si va también a los entrenos y tiene multas, y `procedencia` es obligatoria si no tiene ficha propia en el club esa temporada. El dorsal de un invitado puede repetirse. Con `tecnico: true` y su `cargo`, es del cuerpo técnico (GH-359): tiene multas, pero no entrenos ni partidos, y puede serlo en varias plantillas la misma temporada.
          */
         post: {
             parameters: {
@@ -1274,6 +1275,20 @@ export interface paths {
                         dorsal?: number | null;
                         /** @enum {string|null} */
                         posicion?: "portero" | "defensa" | "centrocampista" | "delantero" | null;
+                    } | {
+                        /** @enum {boolean} */
+                        tecnico: true;
+                        /** Format: uuid */
+                        jugadorId: string;
+                        /** @example Segundo entrenador */
+                        cargo: string;
+                    } | {
+                        /** @enum {boolean} */
+                        tecnico: true;
+                        nombre: string;
+                        apellidos?: string | null;
+                        /** @example Segundo entrenador */
+                        cargo: string;
                     };
                 };
             };
@@ -1434,7 +1449,7 @@ export interface paths {
         head?: never;
         /**
          * Editar un jugador de la plantilla
-         * @description Delegado o superior. El nombre es del jugador y cambia en todas sus temporadas; dorsal, posición y `activo` son de su ficha en esta plantilla. `activo: false` da de baja y `activo: true` reactiva. `enDinamica` y `procedencia`, solo en los invitados: al apagar `enDinamica` se conservan sus asistencias y multas.
+         * @description Delegado o superior. El nombre es del jugador y cambia en todas sus temporadas; dorsal, posición y `activo` son de su ficha en esta plantilla. `activo: false` da de baja y `activo: true` reactiva. `enDinamica` y `procedencia`, solo en los invitados: al apagar `enDinamica` se conservan sus asistencias y multas. `tipo` pasa a un jugador al cuerpo técnico (con `cargo`) o al revés: conserva sus multas y lo registrado en entrenos y partidos, y al pasar al cuerpo técnico deja libre su dorsal y ya no es capitán. `capitan` no altera las multas ya puestas.
          */
         patch: {
             parameters: {
@@ -1462,6 +1477,18 @@ export interface paths {
                         enDinamica?: boolean;
                         /** @description Solo de los invitados sin ficha propia en el club esa temporada */
                         procedencia?: string;
+                        /**
+                         * @description Pasa de jugador a cuerpo técnico (con su `cargo`; pierde el dorsal y la posición) o al revés. No se aplica a los invitados
+                         * @enum {string}
+                         */
+                        tipo?: "propia" | "tecnico";
+                        /**
+                         * @description Solo del cuerpo técnico
+                         * @example Segundo entrenador
+                         */
+                        cargo?: string;
+                        /** @description Solo de los jugadores con ficha propia: ni invitados ni cuerpo técnico */
+                        capitan?: boolean;
                     };
                 };
             };
@@ -1511,7 +1538,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Dorsal en uso */
+                /** @description Dorsal en uso, o ya es jugador de otra plantilla esa temporada */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1974,6 +2001,144 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/plantillas/{id}/jugadores/{jid}/entrenos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entrenos del jugador
+         * @description Los entrenos pasados de la plantilla, del más reciente al más antiguo, con lo que consta del jugador (el de hoy, cuando ya se ha pasado lista). De los invitados solo para partidos, únicamente los entrenos en los que están registrados. El rol jugador solo puede ver los suyos.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    jid: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Entrenos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EntrenoJugador"][];
+                    };
+                };
+                /** @description Sin sesión */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Sin permiso */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plantillas/{id}/jugadores/{jid}/partidos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Partidos del jugador
+         * @description Los partidos jugados de la plantilla, del más reciente al más antiguo, con la situación del jugador en cada uno y si entonces estaba lesionado o sancionado. El rol jugador solo puede ver los suyos.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    jid: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Partidos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartidoJugador"][];
+                    };
+                };
+                /** @description Sin sesión */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Sin permiso */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/plantillas/{id}/sanciones": {
@@ -3794,7 +3959,7 @@ export interface paths {
         get?: never;
         /**
          * Pasar lista
-         * @description Delegado o superior. Guarda la lista completa del entreno: quien no aparece queda sin registrar, y una lista vacía lo deja sin asistencia (el entreno sigue en el calendario). No admite entrenos futuros ni, entre los invitados, a los que solo vienen a los partidos, salvo que ya tengan asistencia en ese entreno.
+         * @description Delegado o superior. Guarda la lista completa del entreno: quien no aparece queda sin registrar, y una lista vacía lo deja sin asistencia (el entreno sigue en el calendario). No admite entrenos futuros ni, entre los invitados, a los que solo vienen a los partidos, ni al cuerpo técnico, salvo que ya tengan asistencia en ese entreno.
          */
         put: {
             parameters: {
@@ -3883,7 +4048,7 @@ export interface paths {
         };
         /**
          * Asistencia por jugador
-         * @description Asistencias, justificadas, faltas y porcentaje de cada jugador de la plantilla (también de las bajas; de los invitados solo para partidos, los que tienen alguna asistencia registrada). El porcentaje es asistencias / entrenos con estado registrado, y null si no tiene ninguno. El rol jugador solo recibe el suyo.
+         * @description Asistencias, justificadas, faltas y porcentaje de cada jugador de la plantilla (también de las bajas; de los invitados solo para partidos, los que tienen alguna asistencia registrada; sin el cuerpo técnico). El porcentaje es asistencias / entrenos con estado registrado, y null si no tiene ninguno. El rol jugador solo recibe el suyo.
          */
         get: {
             parameters: {
@@ -8923,7 +9088,7 @@ export interface paths {
         put?: never;
         /**
          * Poner una multa
-         * @description Delegado o superior. Con `motivoId`, copia la descripción y el importe del motivo activo del catálogo (el importe se puede cambiar); con `motivo`, texto libre e importe obligatorio. La fecha, por defecto, es hoy. No se multa a los invitados que solo vienen a los partidos.
+         * @description Delegado o superior. Con `motivoId`, copia la descripción y el importe del motivo activo del catálogo (el doble a los capitanes si la plantilla tiene `capitanesPaganDoble`; el importe se puede cambiar); con `motivo`, texto libre e importe obligatorio. La fecha, por defecto, es hoy. No se multa a los invitados que solo vienen a los partidos.
          */
         post: {
             parameters: {
@@ -8942,7 +9107,7 @@ export interface paths {
                         /** Format: uuid */
                         motivoId: string;
                         /**
-                         * @description Si no se indica, el del catálogo
+                         * @description Si no se indica, el del catálogo; el doble si es capitán y la plantilla lo tiene activado (GH-360)
                          * @example 500
                          */
                         importeCentimos?: number;
@@ -9587,6 +9752,8 @@ export interface components {
             plantillaAnteriorId: string | null;
             /** @description false si la plantilla no usa multas (no se ven ni se pueden poner) */
             multasActivas: boolean;
+            /** @description true si las multas del catálogo a los capitanes son por el doble (GH-360) */
+            capitanesPaganDoble: boolean;
             /** @description Horas antes del inicio de cada entreno hasta las que los jugadores pueden responder si van (GH-204) */
             horasLimiteRespuesta: number;
             /** @description Amarillas de cada ciclo, que se cumple con 1 partido; 0, sin ciclo (GH-231) */
@@ -9621,17 +9788,24 @@ export interface components {
             /** @description false si está de baja en la plantilla */
             activo: boolean;
             /**
-             * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya
+             * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos
              * @enum {string}
              */
-            tipo: "propia" | "invitado";
-            /** @description Si va a los entrenos y tiene multas. Siempre true en las propias; en los invitados, false si solo viene a los partidos */
+            tipo: "propia" | "invitado" | "tecnico";
+            /** @description Si va a los entrenos y tiene multas. Siempre true en las propias; en los invitados, false si solo viene a los partidos. En el cuerpo técnico, false: tiene multas, pero no entrenos */
             enDinamica: boolean;
             /**
              * @description De los invitados: la plantilla del club en la que tiene ficha propia esa temporada o, si no tiene, el texto de su alta
              * @example Juvenil A
              */
             procedencia: string | null;
+            /**
+             * @description Solo del cuerpo técnico. No da ningún rol en la aplicación
+             * @example Entrenador
+             */
+            cargo: string | null;
+            /** @description Puede haber varios en la plantilla (GH-360) */
+            capitan: boolean;
             lesion: components["schemas"]["LesionActual"];
         };
         /** @description La lesión que tiene ese día, o null. Al rol jugador solo le llega la suya: la de los demás, siempre null */
@@ -9681,12 +9855,14 @@ export interface components {
                 posicion: "portero" | "defensa" | "centrocampista" | "delantero" | null;
                 activo: boolean;
                 /**
-                 * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya
+                 * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos
                  * @enum {string}
                  */
-                tipo: "propia" | "invitado";
+                tipo: "propia" | "invitado" | "tecnico";
                 enDinamica: boolean;
                 procedencia: string | null;
+                cargo: string | null;
+                capitan: boolean;
             }[];
         };
         LesionesJugador: {
@@ -9716,6 +9892,49 @@ export interface components {
             alta: string | null;
             /** @description Solo para el cuerpo técnico */
             nota: string | null;
+        };
+        EntrenoJugador: {
+            /** Format: uuid */
+            id: string;
+            /** @example 2026-10-13 */
+            fecha: string;
+            /** @example 20:00 */
+            hora: string | null;
+            /** @example 21:30 */
+            horaFin: string | null;
+            /** @description false si no se ha pasado lista */
+            conLista: boolean;
+            /**
+             * @description null si no está registrado: no cuenta como falta
+             * @enum {string|null}
+             */
+            estado: "asiste" | "justificada" | "falta" | null;
+            /** @description De una falta justificada */
+            motivo: string | null;
+        };
+        PartidoJugador: {
+            /** Format: uuid */
+            id: string;
+            rival: string;
+            competicion: string | null;
+            /** @example 2026-10-18 */
+            fecha: string;
+            /** @example 17:00 */
+            hora: string | null;
+            local: boolean | null;
+            golesFavor: number | null;
+            golesContra: number | null;
+            /**
+             * @description «convocado» si no consta como titular ni suplente; «sin_convocatoria» si el partido no tiene convocados
+             * @enum {string}
+             */
+            situacion: "titular" | "suplente" | "convocado" | "no_convocado" | "sin_convocatoria";
+            /** @description De los titulares y suplentes; 0 si no jugó */
+            minutos: number | null;
+            /** @description Estaba lesionado ese día */
+            lesionado: boolean;
+            /** @description Tenía una sanción por cumplir ese partido */
+            sancionado: boolean;
         };
         SancionesPlantilla: {
             /** @description Solo los que tienen alguna sanción o están apercibidos */
@@ -9813,10 +10032,10 @@ export interface components {
                     plantilla: string;
                     temporada: string;
                     /**
-                     * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya
+                     * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos
                      * @enum {string}
                      */
-                    tipo: "propia" | "invitado";
+                    tipo: "propia" | "invitado" | "tecnico";
                 }[];
             }[];
         };
@@ -10019,10 +10238,10 @@ export interface components {
                 posicion: "portero" | "defensa" | "centrocampista" | "delantero" | null;
                 activo: boolean;
                 /**
-                 * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya
+                 * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos
                  * @enum {string}
                  */
-                tipo: "propia" | "invitado";
+                tipo: "propia" | "invitado" | "tecnico";
                 procedencia: string | null;
                 /** @enum {string|null} */
                 estado: "asiste" | "justificada" | "falta" | null;
@@ -10043,10 +10262,10 @@ export interface components {
             apellidos: string | null;
             activo: boolean;
             /**
-             * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya
+             * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos
              * @enum {string}
              */
-            tipo: "propia" | "invitado";
+            tipo: "propia" | "invitado" | "tecnico";
             /** @description Asistencias / entrenos con estado registrado, de 0 a 100 */
             porcentaje: number | null;
         };
@@ -10170,15 +10389,16 @@ export interface components {
             posicion: "portero" | "defensa" | "centrocampista" | "delantero" | null;
             activo: boolean;
             /**
-             * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya
+             * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos
              * @enum {string}
              */
-            tipo: "propia" | "invitado";
+            tipo: "propia" | "invitado" | "tecnico";
             /**
              * @description De los invitados, de dónde vienen
              * @example Juvenil A
              */
             procedencia: string | null;
+            capitan: boolean;
             convocado: boolean;
             /** @description true titular, false suplente; null si no se ha registrado */
             titular: boolean | null;
@@ -10270,10 +10490,10 @@ export interface components {
             dorsal: number | null;
             activo: boolean;
             /**
-             * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya
+             * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos
              * @enum {string}
              */
-            tipo: "propia" | "invitado";
+            tipo: "propia" | "invitado" | "tecnico";
             /**
              * @description De los invitados, de dónde vienen
              * @example Juvenil A
@@ -10312,10 +10532,10 @@ export interface components {
                 temporada: string;
                 dorsal: number | null;
                 /**
-                 * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya
+                 * @description `propia`: es de la plantilla; `invitado`: juega con ella sin dejar la suya; `tecnico`: es del cuerpo técnico, con multas pero sin entrenos ni partidos
                  * @enum {string}
                  */
-                tipo: "propia" | "invitado";
+                tipo: "propia" | "invitado" | "tecnico";
                 /** @description Partidos jugados (con algún minuto) */
                 partidos: number;
                 titularidades: number;

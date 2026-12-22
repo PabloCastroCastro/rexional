@@ -23,6 +23,8 @@ const BRAIS: JugadorPlantilla = {
   tipo: 'propia',
   enDinamica: true,
   procedencia: null,
+  cargo: null,
+  capitan: false,
   lesion: null,
 }
 const ZOE: JugadorPlantilla = {
@@ -35,6 +37,8 @@ const ZOE: JugadorPlantilla = {
   tipo: 'propia',
   enDinamica: true,
   procedencia: null,
+  cargo: null,
+  capitan: false,
   lesion: null,
 }
 const HUGO: JugadorPlantilla = {
@@ -47,6 +51,8 @@ const HUGO: JugadorPlantilla = {
   tipo: 'propia',
   enDinamica: true,
   procedencia: null,
+  cargo: null,
+  capitan: false,
   lesion: null,
 }
 
@@ -91,7 +97,7 @@ describe('lista de la plantilla', () => {
     abrir('/plantillas/p1/jugadores')
     expect(await screen.findByText('Todavía no hay jugadores')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Añadir el primer jugador' }))
-    expect(screen.getByRole('dialog', { name: 'Añadir jugador' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Añadir a la plantilla' })).toBeInTheDocument()
   })
 
   it('el rol jugador ve la lista sin controles de edición y solo abre su ficha (GH-52)', async () => {
@@ -125,7 +131,7 @@ describe('alta de jugadores', () => {
       json({ jugadorId: 'j4', activo: true, ...(await peticion.json()) }, 201)
     abrir('/plantillas/p1/jugadores')
     await userEvent.click(await screen.findByRole('button', { name: 'Añadir' }))
-    const hoja = screen.getByRole('dialog', { name: 'Añadir jugador' })
+    const hoja = screen.getByRole('dialog', { name: 'Añadir a la plantilla' })
     await userEvent.type(within(hoja).getByLabelText(/Nombre/), ' Íker ')
     await userEvent.type(within(hoja).getByLabelText(/Dorsal/), '1')
     await userEvent.selectOptions(within(hoja).getByLabelText('Posición'), 'Portero')
@@ -146,7 +152,7 @@ describe('alta de jugadores', () => {
     expect(within(lista).getByText('Brais Iglesias')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
-    const hoja = screen.getByRole('dialog', { name: 'Añadir jugador' })
+    const hoja = screen.getByRole('dialog', { name: 'Añadir a la plantilla' })
     await userEvent.type(within(hoja).getByLabelText(/Nombre/), 'Xoán')
     await userEvent.type(within(hoja).getByLabelText(/Apellidos/), ' Rodríguez Pazos ')
     await userEvent.click(within(hoja).getByRole('button', { name: 'Añadir' }))
@@ -164,7 +170,7 @@ describe('alta de jugadores', () => {
       error409('dorsal_en_uso', 'El dorsal 7 ya lo lleva Brais', 'dorsal')
     abrir('/plantillas/p1/jugadores')
     await userEvent.click(await screen.findByRole('button', { name: 'Añadir' }))
-    const hoja = screen.getByRole('dialog', { name: 'Añadir jugador' })
+    const hoja = screen.getByRole('dialog', { name: 'Añadir a la plantilla' })
     await userEvent.type(within(hoja).getByLabelText(/Nombre/), 'Bruno')
     await userEvent.type(within(hoja).getByLabelText(/Dorsal/), '7')
     await userEvent.click(within(hoja).getByRole('button', { name: 'Añadir' }))
@@ -184,7 +190,7 @@ describe('alta de jugadores', () => {
       json({ jugadorId: 'j8', nombre: 'Brais', dorsal: 9, posicion: null, activo: true }, 201)
     abrir('/plantillas/p1/jugadores')
     await userEvent.click(await screen.findByRole('button', { name: 'Añadir el primer jugador' }))
-    const hoja = screen.getByRole('dialog', { name: 'Añadir jugador' })
+    const hoja = screen.getByRole('dialog', { name: 'Añadir a la plantilla' })
     await userEvent.click(within(hoja).getByRole('button', { name: 'Ya es del club' }))
     await userEvent.type(within(hoja).getByLabelText('Buscar en el club'), 'br')
 
@@ -212,7 +218,7 @@ describe('alta de jugadores', () => {
     manejadores['GET /api/clubes/c1/jugadores'] = () => json([])
     abrir('/plantillas/p1/jugadores')
     await userEvent.click(await screen.findByRole('button', { name: 'Añadir el primer jugador' }))
-    const hoja = screen.getByRole('dialog', { name: 'Añadir jugador' })
+    const hoja = screen.getByRole('dialog', { name: 'Añadir a la plantilla' })
     await userEvent.click(within(hoja).getByRole('button', { name: 'Ya es del club' }))
     await userEvent.click(within(hoja).getByRole('button', { name: 'Añadir' }))
     expect(within(hoja).getByText('Elige un jugador del club')).toBeInTheDocument()
@@ -234,6 +240,7 @@ describe('ficha del jugador', () => {
         dorsal: 7,
         posicion: 'delantero',
         activo: true,
+        capitan: false,
       },
       {
         plantillaId: 'p3',
@@ -272,7 +279,7 @@ describe('ficha del jugador', () => {
     await userEvent.clear(within(hoja).getByLabelText(/Dorsal/))
     await userEvent.click(within(hoja).getByRole('button', { name: 'Guardar' }))
 
-    expect(await screen.findByText('Jugador guardado')).toBeInTheDocument()
+    expect(await screen.findByText('Cambios guardados')).toBeInTheDocument()
     expect(enviado('PATCH /api/plantillas/p1/jugadores/j1')).toEqual([
       { nombre: 'Brais Méndez', dorsal: null, posicion: 'delantero' },
     ])

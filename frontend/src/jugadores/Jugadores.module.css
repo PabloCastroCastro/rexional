@@ -357,7 +357,8 @@ a.fila:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.enlaceMultas {
+.enlaceMultas,
+.enlaceHistorial {
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-1);
@@ -366,7 +367,13 @@ a.fila:hover {
   text-decoration: none;
 }
 
-.enlaceMultas:hover {
+/* Los entrenos y los partidos del jugador, en su página (GH-361) */
+.enlaceHistorial {
+  justify-self: end;
+}
+
+.enlaceMultas:hover,
+.enlaceHistorial:hover {
   text-decoration: underline;
 }
 
@@ -470,6 +477,23 @@ a.fila:hover {
 }
 
 /* Invitados (GH-188): marca junto al nombre, en azul para no confundirla con avisos */
+.marcaCapitan {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-left: var(--espacio-2);
+  border-radius: var(--radio-s);
+  background: var(--color-texto);
+  color: var(--color-superficie);
+  font-family: var(--fuente-titulos);
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+}
+
 .marcaInvitado {
   display: inline-flex;
   flex: none;
@@ -520,6 +544,21 @@ a.fila:hover {
 .invitados {
   display: grid;
   gap: var(--espacio-3);
+}
+
+.apartado {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.apartado h2 {
+  font-size: 1rem;
+  font-weight: var(--peso-medio);
+}
+
+.insigniaTecnico {
+  background: var(--color-superficie-alterna);
+  color: var(--color-texto-suave);
 }
 
 .invitados > summary {

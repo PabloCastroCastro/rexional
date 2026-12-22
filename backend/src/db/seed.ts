@@ -112,6 +112,8 @@ const listaJugadores: [number, number, string][] = [
   [28, 1, 'Leo Bouzas'],
   [29, 1, 'Enzo Ferreiro'],
   [30, 1, 'Gael Carballo'],
+  // Cuerpo técnico (GH-359)
+  [31, 1, 'Tomás Entrenador'],
   [41, 2, 'Javier Núñez'],
   [42, 2, 'Rubén Gil'],
   [43, 2, 'Óscar Mariño'],
@@ -627,9 +629,25 @@ await db.transaction(async (tx) => {
           dorsal,
           posicion,
           activo,
+          // Xoán, capitán del Senior 2026-27 (GH-360)
+          capitan: plantilla === 3 && jugador === 2,
         }
       }),
     )
+    .onConflictDoNothing()
+
+  // Tomás, en el cuerpo técnico del Senior 2026-27: con multas y sin entrenos ni partidos (GH-359)
+  await tx
+    .insert(fichas)
+    .values({
+      plantillaId: sid(PLANTILLA, 3),
+      jugadorId: sid(JUGADOR, 31),
+      clubId: sid(CLUB, 1),
+      temporada: '2026-27',
+      tipo: 'tecnico',
+      enDinamica: false,
+      cargo: 'Entrenador',
+    })
     .onConflictDoNothing()
 
   await tx

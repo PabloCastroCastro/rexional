@@ -23,8 +23,9 @@ export const rol = pgEnum('rol', ['admin', 'entrenador', 'delegado', 'jugador'])
 
 export const posicion = pgEnum('posicion', ['portero', 'defensa', 'centrocampista', 'delantero'])
 
-// Propia: el jugador es de la plantilla. Invitado: juega con ella sin dejar la suya (GH-187)
-export const tipoFicha = pgEnum('tipo_ficha', ['propia', 'invitado'])
+// Propia: el jugador es de la plantilla. Invitado: juega con ella sin dejar la suya (GH-187).
+// Técnico: es del cuerpo técnico, con multas pero sin entrenos ni partidos (GH-359)
+export const tipoFicha = pgEnum('tipo_ficha', ['propia', 'invitado', 'tecnico'])
 
 const noVacio = (columna: AnyPgColumn): SQL => sql`btrim(${columna}) <> ''`
 
@@ -93,6 +94,8 @@ export const plantillas = pgTable(
     ),
     // Las multas no aplican en todas las plantillas (p. ej. en alevines): se pueden desactivar
     multasActivas: boolean('multas_activas').notNull().default(true),
+    // Las multas del catálogo a un capitán se ponen por el doble (GH-360)
+    capitanesPaganDoble: boolean('capitanes_pagan_doble').notNull().default(false),
     // Horas antes del inicio de un entreno hasta las que los jugadores pueden responder si van (GH-204)
     horasLimiteRespuesta: smallint('horas_limite_respuesta').notNull().default(0),
     // Reglas de las sanciones (GH-231): amarillas de cada ciclo (0, sin ciclo) y partidos por una roja
@@ -172,11 +175,16 @@ export const fichas = pgTable(
     posicion: posicion('posicion'),
     activo: boolean('activo').notNull().default(true),
     tipo: tipoFicha('tipo').notNull().default('propia'),
-    // Entrenos y multas: apagado, el invitado solo viene a los partidos. Las propias, siempre
+    // Entrenos y multas: apagado, el invitado solo viene a los partidos. Las propias, siempre; el
+    // cuerpo técnico, nunca (sus multas no dependen de esto)
     enDinamica: boolean('en_dinamica').notNull().default(true),
     // Del invitado que no tiene ficha propia en el club esa temporada («Club asociado: X», «A
     // prueba»). Si la tiene, la procedencia es esa plantilla y no se guarda
     procedencia: text('procedencia'),
+    // Del cuerpo técnico: «Entrenador», «Delegado»… Solo informa, no da ningún rol en la app
+    cargo: text('cargo'),
+    // Puede haber varios capitanes en la plantilla (GH-360)
+    capitan: boolean('capitan').notNull().default(false),
     createdAt: creadoEn(),
   },
   (t) => [
@@ -201,10 +209,17 @@ export const fichas = pgTable(
       .where(sql`${t.activo} AND ${t.dorsal} IS NOT NULL AND ${t.tipo} = 'propia'`),
     index('fichas_jugador_temporada_idx').on(t.jugadorId, t.temporada),
     check('fichas_dorsal_rango', sql`${t.dorsal} BETWEEN 0 AND 99`),
-    check('fichas_propia_en_dinamica', sql`${t.tipo} = 'invitado' OR ${t.enDinamica}`),
+    check('fichas_propia_en_dinamica', sql`${t.tipo} <> 'propia' OR ${t.enDinamica}`),
     check(
       'fichas_procedencia_invitado',
       sql`${t.procedencia} IS NULL OR (${t.tipo} = 'invitado' AND ${noVacio(t.procedencia)})`,
+    ),
+    check('fichas_capitan_propia', sql`NOT ${t.capitan} OR ${t.tipo} = 'propia'`),
+    // El tipo se compara como texto: un valor nuevo de un enum no se puede usar en la misma
+    // transacción que lo añade, y las migraciones pendientes se aplican juntas
+    check(
+      'fichas_tecnico',
+      sql`CASE WHEN ${t.tipo}::text = 'tecnico' THEN ${t.cargo} IS NOT NULL AND ${noVacio(t.cargo)} AND ${t.dorsal} IS NULL AND ${t.posicion} IS NULL AND NOT ${t.enDinamica} ELSE ${t.cargo} IS NULL END`,
     ),
   ],
 )
