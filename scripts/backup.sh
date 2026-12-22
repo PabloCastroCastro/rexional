@@ -49,9 +49,13 @@ main() {
   # uid que el del backend). cp -u copia solo lo nuevo o cambiado; lo borrado se conserva en la copia.
   local subidas="$destino/subidas-$entorno"
   mkdir -p "$subidas"
+  # La misma imagen que ya usa la base de datos: no hay que descargar otra
+  local imagen
+  imagen=$(docker inspect --format '{{.Config.Image}}' "vestuario-$entorno-db-1") ||
+    error "No se encuentra el contenedor de la base de datos de $entorno"
   docker run --rm --user "$(id -u):$(id -g)" --entrypoint cp \
     -v "vestuario-${entorno}_uploads:/origen:ro" -v "$subidas:/destino" \
-    postgres:18-alpine -a -u /origen/. /destino/ ||
+    "$imagen" -a -u /origen/. /destino/ ||
     error "La copia de las subidas ha fallado"
   registro "Subidas: $subidas ($(du -sh "$subidas" | cut -f1))"
 

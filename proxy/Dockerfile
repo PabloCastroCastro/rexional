@@ -5,7 +5,7 @@
 # (En Docker Compose se pasa con build.additional_contexts.)
 
 # Compila los estáticos del frontend con su interfaz de construcción: npm ci && npm run build → dist/
-FROM node:24-alpine AS estaticos
+FROM node:24.24-alpine AS estaticos
 WORKDIR /app
 COPY --from=frontend . .
 # npm ci borra cualquier node_modules copiado del host antes de instalar
