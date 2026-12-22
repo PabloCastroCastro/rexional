@@ -12,6 +12,7 @@ import { PaginaHorario } from './entrenos/PaginaHorario'
 import { IndiceEntrenos, SeccionEntrenos } from './entrenos/SeccionEntrenos'
 import { PaginaJugador } from './jugadores/PaginaJugador'
 import { PaginaPlantilla } from './jugadores/PaginaPlantilla'
+import { PaginaEntrenosJugador, PaginaPartidosJugador } from './jugadores/PaginasHistorial'
 import { PaginaCatalogo } from './multas/PaginaCatalogo'
 import { PaginaListaMultas } from './multas/PaginaListaMultas'
 import { IndiceMultas, SeccionMultas } from './multas/SeccionMultas'
@@ -65,6 +66,8 @@ export const rutas = [
               { index: true, element: <Navigate to="jugadores" replace /> },
               { path: 'jugadores', element: <PaginaPlantilla /> },
               { path: 'jugadores/:jugadorId', element: <PaginaJugador /> },
+              { path: 'jugadores/:jugadorId/entrenos', element: <PaginaEntrenosJugador /> },
+              { path: 'jugadores/:jugadorId/partidos', element: <PaginaPartidosJugador /> },
               {
                 path: 'entrenos',
                 element: <SeccionEntrenos />,

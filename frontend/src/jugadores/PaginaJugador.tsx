@@ -139,6 +139,10 @@ export function PaginaJugador() {
           ]}
         />
       </div>
+      <Link className={estilos.enlaceHistorial} to={`${lista}/${jugadorId}/partidos`}>
+        {plantilla.jugadorId === jugadorId ? 'Ver tus partidos' : 'Ver sus partidos'}
+        <ChevronRight aria-hidden size={18} />
+      </Link>
     </section>
   )
 
@@ -199,6 +203,10 @@ export function PaginaJugador() {
         <section className={estilos.seccion} aria-labelledby="entrenos">
           <h2 id="entrenos">Entrenos</h2>
           <AsistenciaEntrenos {...asistencia} />
+          <Link className={estilos.enlaceHistorial} to={`${lista}/${jugadorId}/entrenos`}>
+            {plantilla.jugadorId === jugadorId ? 'Ver tus entrenos' : 'Ver sus entrenos'}
+            <ChevronRight aria-hidden size={18} />
+          </Link>
         </section>
       )}
 

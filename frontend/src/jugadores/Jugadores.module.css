@@ -357,7 +357,8 @@ a.fila:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.enlaceMultas {
+.enlaceMultas,
+.enlaceHistorial {
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-1);
@@ -366,7 +367,13 @@ a.fila:hover {
   text-decoration: none;
 }
 
-.enlaceMultas:hover {
+/* Los entrenos y los partidos del jugador, en su página (GH-361) */
+.enlaceHistorial {
+  justify-self: end;
+}
+
+.enlaceMultas:hover,
+.enlaceHistorial:hover {
   text-decoration: underline;
 }
 

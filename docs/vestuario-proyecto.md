@@ -92,6 +92,7 @@ Este documento recoge todas las decisiones funcionales, técnicas y de organizac
 - **Invitados** (ciclo 13): jugadores con ficha propia en otra plantilla del club esa temporada, o de fuera (club asociado, a prueba). Se añaden desde «Añadir jugador», en la pestaña «Invitado», o al convocarlos o importar el acta. Llevan su procedencia y el interruptor «En la dinámica del equipo»: apagado, solo partidos; encendido, también entrenos y multas. Salen aparte, en un apartado «Invitados», y cuentan en las estadísticas de la plantilla marcados con su procedencia.
 - **Cuerpo técnico en la plantilla** (GH-359): entrenadores, delegados y demás, con su cargo y sin dorsal ni posición. Tienen multas como cualquier jugador, pero no salen en los entrenos, las convocatorias ni las estadísticas. Se añaden desde «Añadir», eligiendo «Cuerpo técnico», y van en su propio bloque. Al editar se puede pasar de jugador a cuerpo técnico o al revés, y se conserva lo registrado. Una persona puede serlo en varias plantillas la misma temporada, también si es jugador de otra. No da ningún rol en la app.
 - **Capitanes** (GH-360): uno o varios jugadores con ficha propia, por plantilla y temporada. Se marcan al editar al jugador y llevan una «C» junto al nombre en Plantilla, en su ficha y en la convocatoria (no en el mensaje de WhatsApp).
+- **Historial de cada jugador** (GH-361), en dos páginas a las que se llega desde su ficha: sus entrenos por meses (asistió, faltó, justificada con su motivo, sin registrar o sin pasar lista) y sus partidos jugados (titular o suplente con sus minutos, convocado, no convocado o sin convocatoria, y si estaba lesionado o sancionado). El rol jugador solo ve el suyo; el cuerpo técnico no tiene.
 - Lista ordenada por dorsal y, a igualdad, por apellidos y nombre (quien no tiene apellidos, por su nombre). En cada jugador se muestra su porcentaje de asistencia y su deuda de multas pendiente (cuando existan esos módulos).
 
 ### 2.3 Entrenamientos y asistencia
@@ -697,6 +698,7 @@ Prefijo `/api`. JSON. Todas las rutas de la plantilla cuelgan de `/plantillas`, 
 | | `GET /plantillas/:id` · `PATCH /plantillas/:id` (nombre, categoría) | Miembro · Entrenador |
 | | `DELETE /plantillas/:id` (con confirmación del nombre; borra también sus datos) | Administrador del club |
 | Jugadores | `GET /plantillas/:id/jugadores?activos=` (fichas con los datos del jugador) | Miembro (jugador: asistencia y deuda solo suyas) |
+| | `GET /plantillas/:id/jugadores/:jid/entrenos` · `GET /plantillas/:id/jugadores/:jid/partidos` (historial del jugador) | Miembro (jugador: solo el suyo) |
 | | `POST /plantillas/:id/jugadores` (jugador nuevo o `jugador_id` existente del club) · `PATCH /plantillas/:id/jugadores/:jid` | Delegado |
 | | `POST /plantillas/:id/jugadores/lote` (varios con ficha propia, sin dorsal; todos o ninguno; GH-197) | Delegado |
 | Entrenos | `GET /plantillas/:id/horario` | Miembro |

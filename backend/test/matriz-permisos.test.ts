@@ -93,6 +93,9 @@ const MATRIZ: Ruta[] = [
   ['gestionar', 'POST', '/plantillas/{id}/jugadores/{jid}/lesiones', { desde: 'ayer' }],
   ['gestionar', 'PATCH', '/plantillas/{id}/jugadores/{jid}/lesiones/{otro}', { nota: 'Reposo' }],
   ['gestionar', 'DELETE', '/plantillas/{id}/jugadores/{jid}/lesiones/{otro}'],
+  // Historial (GH-361): el jugador, solo el suyo
+  ['verDatos', 'GET', '/plantillas/{id}/jugadores/{jid}/entrenos'],
+  ['verDatos', 'GET', '/plantillas/{id}/jugadores/{jid}/partidos'],
   // Sanciones (GH-231): las ve cualquier miembro
   ['ver', 'GET', '/plantillas/{id}/sanciones'],
   ['gestionar', 'PUT', '/plantillas/{id}/sanciones/ajuste', { partidos: 'muchos' }],
