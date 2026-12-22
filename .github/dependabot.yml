@@ -20,6 +20,8 @@ updates:
       # Los tipos van con la versión de Node de las imágenes
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # Parado en la 2.5: CONTRIBUTING.md
+      - dependency-name: "@biomejs/biome"
 
   - package-ecosystem: npm
     directory: /frontend
@@ -36,6 +38,8 @@ updates:
     ignore:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # Parado en la 2.5: CONTRIBUTING.md
+      - dependency-name: "@biomejs/biome"
 
   # Imágenes base de los Dockerfile, fijadas a la versión menor
   - package-ecosystem: docker
