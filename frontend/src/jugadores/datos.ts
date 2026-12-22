@@ -110,6 +110,13 @@ export const useInvitables = (plantillaId: string, q: string, activa: boolean) =
     placeholderData: keepPreviousData,
   })
 
+// Cargos habituales del cuerpo técnico (GH-359), como atajo: se puede escribir cualquiera
+export const CARGOS = ['Entrenador', 'Segundo entrenador', 'Preparador físico', 'Delegado']
+
+// Lo que se añade al nombre en un desplegable cuando no es un jugador de la plantilla
+export const sufijoTipo = (j: { tipo: JugadorPlantilla['tipo'] }) =>
+  ({ propia: '', invitado: ' (invitado)', tecnico: ' (cuerpo técnico)' })[j.tipo]
+
 // "Invitado · Juvenil A", o solo "Invitado" si no se sabe de dónde viene
 export const textoInvitado = (j: { procedencia?: string | null }) =>
   j.procedencia ? `Invitado · ${j.procedencia}` : 'Invitado'

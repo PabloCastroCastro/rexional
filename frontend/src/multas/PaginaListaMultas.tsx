@@ -12,7 +12,12 @@ import { HojaInferior } from '../componentes/HojaInferior'
 import { Selector } from '../componentes/Selector'
 import { hoy, textoFecha } from '../entrenos/datos'
 import { MarcaInvitado } from '../jugadores/BuscadorInvitables'
-import { nombreCompleto, puedeGestionarJugadores, useJugadores } from '../jugadores/datos'
+import {
+  nombreCompleto,
+  puedeGestionarJugadores,
+  sufijoTipo,
+  useJugadores,
+} from '../jugadores/datos'
 import { usePlantillaActiva } from '../plantillas/PlantillaActiva'
 import { CLAVE_MULTAS, type EstadoMulta, euros, type Multa, useMultas } from './datos'
 import { FormularioMulta } from './FormularioMulta'
@@ -76,7 +81,7 @@ export function PaginaListaMultas() {
             {jugadores.data?.map((j) => (
               <option key={j.jugadorId} value={j.jugadorId}>
                 {nombreCompleto(j)}
-                {j.tipo === 'invitado' && ' (invitado)'}
+                {sufijoTipo(j)}
               </option>
             ))}
           </Selector>

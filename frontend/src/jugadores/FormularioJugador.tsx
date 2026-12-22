@@ -10,6 +10,7 @@ import { Selector } from '../componentes/Selector'
 import { usePlantillaActiva } from '../plantillas/PlantillaActiva'
 import { BuscadorInvitables } from './BuscadorInvitables'
 import {
+  CARGOS,
   CLAVE_JUGADORES,
   type JugadorClub,
   type JugadorInvitable,
@@ -32,8 +33,10 @@ import {
 import estilos from './Jugadores.module.css'
 
 // Alta: un jugador nuevo en el club, uno que ya es del club, un invitado (GH-188): de otra plantilla
-// del club o de fuera, con su procedencia, o varios desde la ficha de la federación (GH-197). Edición: datos del jugador y de su ficha; al reactivar con
-// el dorsal ocupado se abre con el error para elegir otro.
+// del club o de fuera, con su procedencia, o varios desde la ficha de la federación (GH-197). También
+// el cuerpo técnico (GH-359), con su cargo en vez de dorsal y posición. Edición: datos del jugador y
+// de su ficha, y pasar de jugador a cuerpo técnico o al revés; al reactivar con el dorsal ocupado se
+// abre con el error para elegir otro.
 export type ModoFormulario =
   | { tipo: 'alta' }
   | { tipo: 'editar'; jugador: JugadorPlantilla; reactivar?: boolean; errorDorsal?: string }
@@ -47,7 +50,7 @@ export function FormularioJugador({ modo, alCerrar }: Props) {
   const titulo =
     modo?.tipo === 'editar'
       ? `${modo.reactivar ? 'Reactivar' : 'Editar'} a ${nombreCompleto(modo.jugador)}`
-      : 'Añadir jugador'
+      : 'Añadir a la plantilla'
   return (
     <HojaInferior abierta={modo !== null} alCerrar={alCerrar} titulo={titulo}>
       {/* Se monta al abrir: cada vez empieza con el formulario limpio */}
@@ -65,6 +68,8 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
   const editando = modo.tipo === 'editar' ? modo.jugador : null
 
   const [origen, setOrigen] = useState<'nuevo' | 'club' | 'invitado' | 'federacion'>('nuevo')
+  const [tecnico, setTecnico] = useState(editando?.tipo === 'tecnico')
+  const [cargo, setCargo] = useState(editando?.cargo ?? '')
   const [elegido, setElegido] = useState<JugadorClub | null>(null)
   const [invitado, setInvitado] = useState<JugadorInvitable | null>(null)
   // Invitado que no es del club: alta rápida con su procedencia
@@ -87,7 +92,12 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
           api.PATCH('/api/plantillas/{id}/jugadores/{jid}', {
             params: { path: { id: plantilla.id, jid: editando.jugadorId } },
             body: {
-              ...ficha,
+              // Al cambiar de tipo, la API quita lo que no aplica: dorsal y posición, o el cargo
+              ...(tecnico ? { cargo: cargo.trim() } : ficha),
+              ...(editando.tipo !== 'invitado' &&
+                tecnico !== (editando.tipo === 'tecnico') && {
+                  tipo: tecnico ? ('tecnico' as const) : ('propia' as const),
+                }),
               ...(nombre.trim() !== editando.nombre && { nombre: nombre.trim() }),
               ...((apellidos.trim() || null) !== editando.apellidos && {
                 apellidos: apellidos.trim() || null,
@@ -95,6 +105,20 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
               ...(modo.tipo === 'editar' && modo.reactivar && { activo: true }),
               ...(editando.tipo === 'invitado' &&
                 enDinamica !== editando.enDinamica && { enDinamica }),
+            },
+          }),
+        )
+      }
+      if (tecnico) {
+        return datos(
+          api.POST('/api/plantillas/{id}/jugadores', {
+            params: { path: { id: plantilla.id } },
+            body: {
+              tecnico: true,
+              cargo: cargo.trim(),
+              ...(origen === 'club' && elegido
+                ? { jugadorId: elegido.id }
+                : { nombre: nombre.trim(), apellidos: apellidos.trim() || null }),
             },
           }),
         )
@@ -127,7 +151,7 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
           ? `${nombreCompleto(jugador)} añadido a la plantilla`
           : modo.reactivar
             ? `${nombreCompleto(jugador)} vuelve a la plantilla`
-            : 'Jugador guardado'
+            : 'Cambios guardados'
       avisar({ tipo: 'exito', mensaje })
       alCerrar()
     },
@@ -145,7 +169,11 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
     e.preventDefault()
     setErrores({})
     if (origen === 'club' && !editando && !elegido) {
-      setErrores({ general: 'Elige un jugador del club' })
+      setErrores({ general: tecnico ? 'Elige a alguien del club' : 'Elige un jugador del club' })
+      return
+    }
+    if (tecnico && !cargo.trim()) {
+      setErrores({ cargo: 'Indica el cargo' })
       return
     }
     if (origen === 'invitado' && !editando && !invitado && !deFuera) {
@@ -164,6 +192,13 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
     setErrores({})
   }
 
+  const cambiarClase = (aTecnico: boolean) => {
+    setTecnico(aTecnico)
+    // El cuerpo técnico, nuevo o del club: ni invitado ni desde la federación
+    if (aTecnico && origen !== 'club') setOrigen('nuevo')
+    setErrores({})
+  }
+
   const pidiendoNombre =
     editando !== null || origen === 'nuevo' || (origen === 'invitado' && deFuera)
   const pidiendoFicha =
@@ -171,6 +206,19 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
     (origen === 'club' && elegido !== null) ||
     (origen === 'invitado' && invitado !== null)
   const esInvitado = editando ? editando.tipo === 'invitado' : origen === 'invitado'
+
+  // Jugador o cuerpo técnico, al añadir y al editar; un invitado no cambia
+  const clase = editando?.tipo !== 'invitado' && (
+    <fieldset className={estilos.segmentos}>
+      <legend className="solo-lectores">Jugador o cuerpo técnico</legend>
+      <button type="button" aria-pressed={!tecnico} onClick={() => cambiarClase(false)}>
+        Jugador
+      </button>
+      <button type="button" aria-pressed={tecnico} onClick={() => cambiarClase(true)}>
+        Cuerpo técnico
+      </button>
+    </fieldset>
+  )
 
   const segmentos = !editando && (
     <fieldset className={estilos.segmentos}>
@@ -185,26 +233,31 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
       <button type="button" aria-pressed={origen === 'club'} onClick={() => cambiarOrigen('club')}>
         Ya es del club
       </button>
-      <button
-        type="button"
-        aria-pressed={origen === 'invitado'}
-        onClick={() => cambiarOrigen('invitado')}
-      >
-        Invitado
-      </button>
-      <button
-        type="button"
-        aria-pressed={origen === 'federacion'}
-        onClick={() => cambiarOrigen('federacion')}
-      >
-        Desde la federación
-      </button>
+      {!tecnico && (
+        <>
+          <button
+            type="button"
+            aria-pressed={origen === 'invitado'}
+            onClick={() => cambiarOrigen('invitado')}
+          >
+            Invitado
+          </button>
+          <button
+            type="button"
+            aria-pressed={origen === 'federacion'}
+            onClick={() => cambiarOrigen('federacion')}
+          >
+            Desde la federación
+          </button>
+        </>
+      )}
     </fieldset>
   )
 
   if (origen === 'federacion') {
     return (
       <div className={estilos.formulario}>
+        {clase}
         {segmentos}
         <DesdeLaFederacion alCerrar={alCerrar} />
       </div>
@@ -213,6 +266,7 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
 
   return (
     <form className={estilos.formulario} onSubmit={enviarFormulario} noValidate>
+      {clase}
       {segmentos}
 
       {!editando && origen === 'invitado' && !deFuera && (
@@ -272,7 +326,11 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
           </Boton>
         </div>
       ) : (
-        <BuscadorClub temporada={plantilla.temporada} alElegir={setElegido} />
+        <BuscadorClub
+          // Del cuerpo técnico se puede ser aunque se juegue en otra plantilla
+          temporadaOcupada={tecnico ? null : plantilla.temporada}
+          alElegir={setElegido}
+        />
       )}
 
       {!editando && origen === 'invitado' && deFuera && (
@@ -318,7 +376,33 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
         </label>
       )}
 
-      {pidiendoFicha && (
+      {pidiendoFicha && tecnico && (
+        <>
+          <Campo
+            etiqueta="Cargo"
+            required
+            autoComplete="off"
+            maxLength={60}
+            value={cargo}
+            onChange={(e) => setCargo(e.target.value)}
+            error={errores.cargo}
+            ayuda={
+              editando?.tipo === 'propia'
+                ? 'Deja su dorsal y ya no saldrá en entrenos ni convocatorias. Conserva sus multas y su historial.'
+                : 'Tiene multas, pero no sale en entrenos ni convocatorias. No le da acceso a la app.'
+            }
+          />
+          <div className={estilos.atajos}>
+            {CARGOS.map((c) => (
+              <Boton key={c} variante="secundario" onClick={() => setCargo(c)}>
+                {c}
+              </Boton>
+            ))}
+          </div>
+        </>
+      )}
+
+      {pidiendoFicha && !tecnico && (
         <div className={estilos.dosColumnas}>
           <Campo
             etiqueta="Dorsal"
@@ -378,13 +462,13 @@ const textoTemporadas = (jugador: JugadorClub) =>
     ? `Temporadas: ${jugador.temporadas.join(', ')}`
     : 'Sin fichas todavía'
 
-// Busca entre los jugadores del club mientras se escribe. Los que ya tienen ficha en la temporada de
-// la plantilla no se pueden elegir: un jugador tiene como máximo una ficha por temporada.
+// Busca entre los jugadores del club mientras se escribe. Los que ya tienen ficha propia en
+// temporadaOcupada no se pueden elegir: un jugador tiene como máximo una por temporada.
 function BuscadorClub({
-  temporada,
+  temporadaOcupada,
   alElegir,
 }: {
-  temporada: string
+  temporadaOcupada: string | null
   alElegir: (jugador: JugadorClub) => void
 }) {
   const plantilla = usePlantillaActiva()
@@ -419,13 +503,13 @@ function BuscadorClub({
       ) : (
         <ul className={estilos.resultados} aria-label="Jugadores del club">
           {resultados.data?.map((j) => {
-            const ocupado = j.temporadas.includes(temporada)
+            const ocupado = temporadaOcupada !== null && j.temporadas.includes(temporadaOcupada)
             return (
               <li key={j.id}>
                 <button type="button" disabled={ocupado} onClick={() => alElegir(j)}>
                   <strong>{nombreCompleto(j)}</strong>
                   <span className={estilos.secundario}>
-                    {ocupado ? `Ya tiene ficha en ${temporada}` : textoTemporadas(j)}
+                    {ocupado ? `Ya tiene ficha en ${temporadaOcupada}` : textoTemporadas(j)}
                   </span>
                 </button>
               </li>

@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
-import { and, eq, ne, notInArray, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { bodyLimit } from 'hono/body-limit'
 import { aEstadisticas, type Correcciones, construirLectura } from '../acta/lectura.js'
 import { ActaNoLegible, leerActa } from '../acta/leer.js'
@@ -111,8 +111,9 @@ const limite = bodyLimit({
   },
 })
 
-// Jugadores con ficha en la plantilla (también de baja), para emparejar los nombres del acta
-const candidatos = (plantillaId: string) =>
+// Jugadores con ficha en la plantilla (también de baja), para emparejar los nombres del acta. Del
+// cuerpo técnico, solo quien ya estaba convocado en el partido, de cuando era jugador (GH-359)
+const candidatos = (plantillaId: string, partidoId: string) =>
   db
     .select({
       jugadorId: jugadores.id,
@@ -122,7 +123,16 @@ const candidatos = (plantillaId: string) =>
     })
     .from(fichas)
     .innerJoin(jugadores, eq(jugadores.id, fichas.jugadorId))
-    .where(eq(fichas.plantillaId, plantillaId))
+    .leftJoin(
+      convocados,
+      and(eq(convocados.jugadorId, fichas.jugadorId), eq(convocados.partidoId, partidoId)),
+    )
+    .where(
+      and(
+        eq(fichas.plantillaId, plantillaId),
+        or(ne(fichas.tipo, 'tecnico'), isNotNull(convocados.jugadorId)),
+      ),
+    )
 
 // Jugadores con ficha propia activa en otra plantilla del club esa temporada y sin ficha en esta:
 // los nombres del acta sin emparejar se buscan también entre ellos (GH-189)
@@ -180,7 +190,7 @@ async function leer(
       ficha,
       partido,
       await nombreClub(plantilla.clubId),
-      await candidatos(plantilla.id),
+      await candidatos(plantilla.id, partidoId),
       correcciones,
       await otrosCandidatos(plantilla),
     )
@@ -342,7 +352,7 @@ export const rutasActas = () =>
         const { pid } = c.req.valid('param')
         const correcciones = c.req.valid('json')
         const plantillaId = c.var.plantilla.id
-        const de = await candidatos(plantillaId)
+        const de = await candidatos(plantillaId, pid)
         const otros = await otrosCandidatos(c.var.plantilla)
         const ajenos = (correcciones.jugadores ?? []).filter(
           (j) =>

@@ -522,6 +522,21 @@ a.fila:hover {
   gap: var(--espacio-3);
 }
 
+.apartado {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.apartado h2 {
+  font-size: 1rem;
+  font-weight: var(--peso-medio);
+}
+
+.insigniaTecnico {
+  background: var(--color-superficie-alterna);
+  color: var(--color-texto-suave);
+}
+
 .invitados > summary {
   display: flex;
   align-items: center;

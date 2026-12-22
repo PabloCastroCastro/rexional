@@ -7,7 +7,7 @@ import { Campo } from '../componentes/Campo'
 import { HojaInferior } from '../componentes/HojaInferior'
 import { Selector } from '../componentes/Selector'
 import { hoy } from '../entrenos/datos'
-import { nombreCompleto, useJugadores } from '../jugadores/datos'
+import { nombreCompleto, sufijoTipo, useJugadores } from '../jugadores/datos'
 import { usePlantillaActiva } from '../plantillas/PlantillaActiva'
 import { CLAVE_MULTAS, centimosDe, euros, type Multa, textoImporte, useCatalogo } from './datos'
 import estilos from './Multas.module.css'
@@ -137,13 +137,14 @@ function Contenido({
         error={errores.jugadorId}
       >
         <option value="">Elige el jugador</option>
-        {/* Los invitados solo para partidos no tienen multas (GH-188) */}
+        {/* Los invitados solo para partidos no tienen multas (GH-188); el cuerpo técnico, sí (GH-359) */}
         {jugadores.data
-          ?.filter((j) => j.enDinamica)
+          ?.filter((j) => j.enDinamica || j.tipo === 'tecnico')
           .map((j) => (
             <option key={j.jugadorId} value={j.jugadorId}>
-              {j.dorsal === null ? '–' : j.dorsal} · {nombreCompleto(j)}
-              {j.tipo === 'invitado' && ' (invitado)'}
+              {j.tipo !== 'tecnico' && `${j.dorsal ?? '–'} · `}
+              {nombreCompleto(j)}
+              {sufijoTipo(j)}
             </option>
           ))}
       </Selector>

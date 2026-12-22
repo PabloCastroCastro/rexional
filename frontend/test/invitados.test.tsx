@@ -23,6 +23,7 @@ const ficha = (
   tipo: 'propia',
   enDinamica: true,
   procedencia: null,
+  cargo: null,
   lesion: null,
   ...extra,
 })
@@ -57,7 +58,7 @@ function conJugadores(jugadores: JugadorPlantilla[]) {
 async function abrirAlta() {
   abrir('/plantillas/p1/jugadores')
   await userEvent.click(await screen.findByRole('button', { name: 'Añadir' }))
-  const hoja = screen.getByRole('dialog', { name: 'Añadir jugador' })
+  const hoja = screen.getByRole('dialog', { name: 'Añadir a la plantilla' })
   await userEvent.click(within(hoja).getByRole('button', { name: 'Invitado' }))
   return hoja
 }
@@ -197,6 +198,7 @@ describe('convocar a jugadores de otras plantillas', () => {
     activo: true,
     tipo: 'propia' as const,
     procedencia: null,
+    cargo: null,
     lesion: null,
     convocado: true,
     sancion: null,

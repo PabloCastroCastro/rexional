@@ -35,6 +35,7 @@ const JUGADORES: JugadorPlantilla[] = [
     tipo: 'propia',
     enDinamica: true,
     procedencia: null,
+    cargo: null,
     lesion: null,
   },
   {
@@ -47,6 +48,7 @@ const JUGADORES: JugadorPlantilla[] = [
     tipo: 'propia',
     enDinamica: true,
     procedencia: null,
+    cargo: null,
     lesion: null,
   },
 ]

@@ -90,6 +90,7 @@ Este documento recoge todas las decisiones funcionales, técnicas y de organizac
 - El dorsal es único entre los jugadores activos de una misma plantilla.
 - Un jugador tiene como máximo una ficha propia por temporada.
 - **Invitados** (ciclo 13): jugadores con ficha propia en otra plantilla del club esa temporada, o de fuera (club asociado, a prueba). Se añaden desde «Añadir jugador», en la pestaña «Invitado», o al convocarlos o importar el acta. Llevan su procedencia y el interruptor «En la dinámica del equipo»: apagado, solo partidos; encendido, también entrenos y multas. Salen aparte, en un apartado «Invitados», y cuentan en las estadísticas de la plantilla marcados con su procedencia.
+- **Cuerpo técnico en la plantilla** (GH-359): entrenadores, delegados y demás, con su cargo y sin dorsal ni posición. Tienen multas como cualquier jugador, pero no salen en los entrenos, las convocatorias ni las estadísticas. Se añaden desde «Añadir», eligiendo «Cuerpo técnico», y van en su propio bloque. Al editar se puede pasar de jugador a cuerpo técnico o al revés, y se conserva lo registrado. Una persona puede serlo en varias plantillas la misma temporada, también si es jugador de otra. No da ningún rol en la app.
 - Lista ordenada por dorsal y, a igualdad, por apellidos y nombre (quien no tiene apellidos, por su nombre). En cada jugador se muestra su porcentaje de asistencia y su deuda de multas pendiente (cuando existan esos módulos).
 
 ### 2.3 Entrenamientos y asistencia
@@ -413,9 +414,10 @@ La participación de un jugador en una plantilla (una temporada).
 | dorsal | smallint | 0–99, nullable. Único por plantilla entre las propias activas (índice parcial) |
 | posicion | enum `portero, defensa, centrocampista, delantero` | nullable |
 | activo | boolean | por defecto true (baja lógica) |
-| tipo | enum `propia, invitado` | por defecto `propia`. Invitado: juega con la plantilla sin dejar la suya (GH-187) |
-| en_dinamica | boolean | por defecto true; siempre true en las propias (check). En un invitado, false si solo viene a los partidos: no sale en los entrenos ni tiene multas, y lo que ya tenía se conserva |
+| tipo | enum `propia, invitado, tecnico` | por defecto `propia`. Invitado: juega con la plantilla sin dejar la suya (GH-187). Técnico: es del cuerpo técnico, con multas y sin entrenos ni partidos (GH-359); sin dorsal ni posición (check) |
+| en_dinamica | boolean | por defecto true; siempre true en las propias (check). En un invitado, false si solo viene a los partidos: no sale en los entrenos ni tiene multas, y lo que ya tenía se conserva. En el cuerpo técnico, siempre false (check), aunque sí tiene multas |
 | procedencia | text | nullable, solo en invitados: de dónde viene si no tiene ficha propia en el club esa temporada («Club asociado: X», «A prueba»). Si la tiene, la procedencia es esa plantilla y no se guarda |
+| cargo | text | Obligatorio en el cuerpo técnico y null en el resto (check): «Entrenador», «Delegado»… Solo informa |
 | created_at | timestamptz | |
 
 ### entrenos

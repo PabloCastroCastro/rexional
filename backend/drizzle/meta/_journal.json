@@ -141,6 +141,13 @@
       "when": 1794569677581,
       "tag": "0019_sanciones",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797926343349,
+      "tag": "0020_cuerpo_tecnico",
+      "breakpoints": true
     }
   ]
 }
