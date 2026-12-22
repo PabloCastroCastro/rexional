@@ -1772,7 +1772,9 @@ Depende de GH-45.
 Casi todo está hecho desde GH-4: logs en JSON con pino (`backend/src/logger.ts`), una línea por petición con método, ruta, estado y duración, sin cuerpos, cabeceras ni parámetros de consulta (`backend/src/peticiones.ts`), y el healthcheck a nivel `debug`. Los estáticos los sirve nginx. La rotación de logs de los contenedores está configurada en los compose (`max-size: 10m`).
 
 **Criterios de aceptación**
-- [ ] Comando documentado en `docs/operacion.md` para consultar los errores y avisos recientes del backend en el servidor (por entorno), y los de nginx
+- [ ] `scripts/errores.sh`, documentado en `docs/operacion.md`: errores y avisos recientes del backend en el servidor (por entorno), y los de nginx
+- [ ] `deploy.sh` guarda los registros antes de sustituir los contenedores, que hasta ahora se perdían en cada despliegue
+- [ ] El número de logs de error, en el panel de estado de la Raspberry (Grafana)
 
 #### GH-48
 **Título:** Mantenimiento y actualizaciones
