@@ -33,6 +33,9 @@ export const EsquemaPlantilla = z
     multasActivas: z.boolean().openapi({
       description: 'false si la plantilla no usa multas (no se ven ni se pueden poner)',
     }),
+    capitanesPaganDoble: z.boolean().openapi({
+      description: 'true si las multas del catálogo a los capitanes son por el doble (GH-360)',
+    }),
     horasLimiteRespuesta: z.int().openapi({
       description:
         'Horas antes del inicio de cada entreno hasta las que los jugadores pueden responder si van (GH-204)',
@@ -92,6 +95,7 @@ const columnasPlantilla = {
   temporada: plantillas.temporada,
   plantillaAnteriorId: plantillas.plantillaAnteriorId,
   multasActivas: plantillas.multasActivas,
+  capitanesPaganDoble: plantillas.capitanesPaganDoble,
   horasLimiteRespuesta: plantillas.horasLimiteRespuesta,
   amarillasCiclo: plantillas.amarillasCiclo,
   partidosRoja: plantillas.partidosRoja,
@@ -253,12 +257,14 @@ export const rutasPlantillas = () =>
         }
 
         let multasActivas = true
+        let capitanesPaganDoble = false
         if (datos.plantillaAnteriorId) {
           const [anterior] = await db
             .select({
               clubId: plantillas.clubId,
               temporada: plantillas.temporada,
               multasActivas: plantillas.multasActivas,
+              capitanesPaganDoble: plantillas.capitanesPaganDoble,
             })
             .from(plantillas)
             .where(eq(plantillas.id, datos.plantillaAnteriorId))
@@ -275,6 +281,7 @@ export const rutasPlantillas = () =>
           }
           // Si la anterior no usaba multas, la nueva tampoco (los alevines siguen sin multas)
           multasActivas = anterior.multasActivas
+          capitanesPaganDoble = anterior.capitanesPaganDoble
         }
 
         try {
@@ -286,6 +293,7 @@ export const rutasPlantillas = () =>
                 ...datos,
                 plantillaAnteriorId: datos.plantillaAnteriorId ?? null,
                 multasActivas,
+                capitanesPaganDoble,
                 creadoPor: usuarioId,
               })
               .returning(columnasPlantilla)
@@ -340,7 +348,7 @@ export const rutasPlantillas = () =>
         tags: ['Plantillas'],
         summary: 'Cambiar el nombre, la categoría, si usa multas o la hora límite de respuesta',
         description:
-          'Entrenador o superior. La temporada no se modifica. Desactivar las multas las oculta y bloquea sin borrar nada: al reactivarlas vuelven como estaban.',
+          'Entrenador o superior. La temporada no se modifica. Desactivar las multas las oculta y bloquea sin borrar nada: al reactivarlas vuelven como estaban. Cambiar `capitanesPaganDoble` no altera las multas ya puestas.',
         middleware: [requireRol('entrenador')] as const,
         request: {
           params: ParamPlantilla,
@@ -352,6 +360,7 @@ export const rutasPlantillas = () =>
                     nombre: EsquemaTexto('El nombre').optional(),
                     categoria: EsquemaTexto('La categoría').optional(),
                     multasActivas: z.boolean().optional(),
+                    capitanesPaganDoble: z.boolean().optional(),
                     horasLimiteRespuesta: z
                       .int('La hora límite son horas enteras')
                       .min(0, 'La hora límite va de 0 a 72 horas')

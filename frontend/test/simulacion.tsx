@@ -73,6 +73,7 @@ export const plantilla = (
   temporada,
   plantillaAnteriorId: null,
   multasActivas: true,
+  capitanesPaganDoble: false,
   horasLimiteRespuesta: 0,
   amarillasCiclo: 5,
   partidosRoja: 1,

@@ -19,6 +19,7 @@ const BRAIS: JugadorPlantilla = {
   enDinamica: true,
   procedencia: null,
   cargo: null,
+  capitan: false,
   lesion: null,
 }
 const TOMAS: JugadorPlantilla = {

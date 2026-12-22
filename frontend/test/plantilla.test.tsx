@@ -24,6 +24,7 @@ const BRAIS: JugadorPlantilla = {
   enDinamica: true,
   procedencia: null,
   cargo: null,
+  capitan: false,
   lesion: null,
 }
 const ZOE: JugadorPlantilla = {
@@ -37,6 +38,7 @@ const ZOE: JugadorPlantilla = {
   enDinamica: true,
   procedencia: null,
   cargo: null,
+  capitan: false,
   lesion: null,
 }
 const HUGO: JugadorPlantilla = {
@@ -50,6 +52,7 @@ const HUGO: JugadorPlantilla = {
   enDinamica: true,
   procedencia: null,
   cargo: null,
+  capitan: false,
   lesion: null,
 }
 
@@ -237,6 +240,7 @@ describe('ficha del jugador', () => {
         dorsal: 7,
         posicion: 'delantero',
         activo: true,
+        capitan: false,
       },
       {
         plantillaId: 'p3',

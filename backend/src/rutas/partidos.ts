@@ -127,6 +127,7 @@ const EsquemaJugadorConvocatoria = z
       .string()
       .nullable()
       .openapi({ description: 'De los invitados, de dónde vienen', example: 'Juvenil A' }),
+    capitan: z.boolean(),
     convocado: z.boolean(),
     titular: z
       .boolean()
@@ -323,6 +324,7 @@ export async function detallePartido(plantillaId: string, partidoId: string) {
       activo: fichas.activo,
       tipo: fichas.tipo,
       procedencia: procedenciaFicha,
+      capitan: fichas.capitan,
       convocado: sql<boolean>`${convocados.jugadorId} is not null`,
       titular: participaciones.titular,
       minutos: participaciones.minutos,

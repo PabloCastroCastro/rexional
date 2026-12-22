@@ -11,7 +11,7 @@ import { euros, useDeudas } from '../multas/datos'
 import { useEstadisticas } from '../partidos/datos'
 import { usePlantillaActiva } from '../plantillas/PlantillaActiva'
 import { useBajaYReactivacion } from './acciones'
-import { MarcaInvitado } from './BuscadorInvitables'
+import { MarcaCapitan, MarcaInvitado } from './BuscadorInvitables'
 import {
   type JugadorPlantilla,
   nombreCompleto,
@@ -285,6 +285,7 @@ function Datos({
       <span className={estilos.texto}>
         <strong className={estilos.nombreJugador}>
           {nombreCompleto(jugador)}
+          {jugador.capitan && <MarcaCapitan />}
           {invitado && <MarcaInvitado />}
         </strong>
         {(propio || detalle || deuda) && (

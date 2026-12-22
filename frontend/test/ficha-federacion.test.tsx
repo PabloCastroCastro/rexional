@@ -146,6 +146,7 @@ describe('añadir jugadores desde la federación', () => {
     enDinamica: true,
     procedencia: null,
     cargo: null,
+    capitan: false,
     lesion: null,
   }
   const IAGO: JugadorPlantilla = { ...HUGO, jugadorId: 'j5', nombre: 'Iago', apellidos: null }

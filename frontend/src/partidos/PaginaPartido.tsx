@@ -9,6 +9,7 @@ import { Cargando } from '../componentes/Cargando'
 import { useConfirmacion } from '../componentes/Confirmacion'
 import { EstadoVacio } from '../componentes/EstadoVacio'
 import { hoy } from '../entrenos/datos'
+import { MarcaCapitan } from '../jugadores/BuscadorInvitables'
 import { nombresCortos, puedeGestionarJugadores } from '../jugadores/datos'
 import { Dorsal } from '../jugadores/PaginaPlantilla'
 import { usePlantillaActiva } from '../plantillas/PlantillaActiva'
@@ -233,6 +234,7 @@ function ListaCorta({ jugadores, titulo }: { jugadores: Partido['jugadores']; ti
           <Dorsal dorsal={j.dorsal} />
           <span className={estilos.nombreCorto}>
             {nombres.get(j.jugadorId)}
+            {j.capitan && <MarcaCapitan />}
             {!j.activo && <span className={estilos.secundario}> · baja</span>}
           </span>
         </li>

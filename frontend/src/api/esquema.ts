@@ -1078,7 +1078,7 @@ export interface paths {
         head?: never;
         /**
          * Cambiar el nombre, la categoría, si usa multas o la hora límite de respuesta
-         * @description Entrenador o superior. La temporada no se modifica. Desactivar las multas las oculta y bloquea sin borrar nada: al reactivarlas vuelven como estaban.
+         * @description Entrenador o superior. La temporada no se modifica. Desactivar las multas las oculta y bloquea sin borrar nada: al reactivarlas vuelven como estaban. Cambiar `capitanesPaganDoble` no altera las multas ya puestas.
          */
         patch: {
             parameters: {
@@ -1095,6 +1095,7 @@ export interface paths {
                         nombre?: string;
                         categoria?: string;
                         multasActivas?: boolean;
+                        capitanesPaganDoble?: boolean;
                         horasLimiteRespuesta?: number;
                         amarillasCiclo?: number;
                         partidosRoja?: number;
@@ -1448,7 +1449,7 @@ export interface paths {
         head?: never;
         /**
          * Editar un jugador de la plantilla
-         * @description Delegado o superior. El nombre es del jugador y cambia en todas sus temporadas; dorsal, posición y `activo` son de su ficha en esta plantilla. `activo: false` da de baja y `activo: true` reactiva. `enDinamica` y `procedencia`, solo en los invitados: al apagar `enDinamica` se conservan sus asistencias y multas. `tipo` pasa a un jugador al cuerpo técnico (con `cargo`) o al revés: conserva sus multas y lo registrado en entrenos y partidos, y al pasar al cuerpo técnico deja libre su dorsal.
+         * @description Delegado o superior. El nombre es del jugador y cambia en todas sus temporadas; dorsal, posición y `activo` son de su ficha en esta plantilla. `activo: false` da de baja y `activo: true` reactiva. `enDinamica` y `procedencia`, solo en los invitados: al apagar `enDinamica` se conservan sus asistencias y multas. `tipo` pasa a un jugador al cuerpo técnico (con `cargo`) o al revés: conserva sus multas y lo registrado en entrenos y partidos, y al pasar al cuerpo técnico deja libre su dorsal y ya no es capitán. `capitan` no altera las multas ya puestas.
          */
         patch: {
             parameters: {
@@ -1486,6 +1487,8 @@ export interface paths {
                          * @example Segundo entrenador
                          */
                         cargo?: string;
+                        /** @description Solo de los jugadores con ficha propia: ni invitados ni cuerpo técnico */
+                        capitan?: boolean;
                     };
                 };
             };
@@ -8947,7 +8950,7 @@ export interface paths {
         put?: never;
         /**
          * Poner una multa
-         * @description Delegado o superior. Con `motivoId`, copia la descripción y el importe del motivo activo del catálogo (el importe se puede cambiar); con `motivo`, texto libre e importe obligatorio. La fecha, por defecto, es hoy. No se multa a los invitados que solo vienen a los partidos.
+         * @description Delegado o superior. Con `motivoId`, copia la descripción y el importe del motivo activo del catálogo (el doble a los capitanes si la plantilla tiene `capitanesPaganDoble`; el importe se puede cambiar); con `motivo`, texto libre e importe obligatorio. La fecha, por defecto, es hoy. No se multa a los invitados que solo vienen a los partidos.
          */
         post: {
             parameters: {
@@ -8966,7 +8969,7 @@ export interface paths {
                         /** Format: uuid */
                         motivoId: string;
                         /**
-                         * @description Si no se indica, el del catálogo
+                         * @description Si no se indica, el del catálogo; el doble si es capitán y la plantilla lo tiene activado (GH-360)
                          * @example 500
                          */
                         importeCentimos?: number;
@@ -9611,6 +9614,8 @@ export interface components {
             plantillaAnteriorId: string | null;
             /** @description false si la plantilla no usa multas (no se ven ni se pueden poner) */
             multasActivas: boolean;
+            /** @description true si las multas del catálogo a los capitanes son por el doble (GH-360) */
+            capitanesPaganDoble: boolean;
             /** @description Horas antes del inicio de cada entreno hasta las que los jugadores pueden responder si van (GH-204) */
             horasLimiteRespuesta: number;
             /** @description Amarillas de cada ciclo, que se cumple con 1 partido; 0, sin ciclo (GH-231) */
@@ -9661,6 +9666,8 @@ export interface components {
              * @example Entrenador
              */
             cargo: string | null;
+            /** @description Puede haber varios en la plantilla (GH-360) */
+            capitan: boolean;
             lesion: components["schemas"]["LesionActual"];
         };
         /** @description La lesión que tiene ese día, o null. Al rol jugador solo le llega la suya: la de los demás, siempre null */
@@ -9717,6 +9724,7 @@ export interface components {
                 enDinamica: boolean;
                 procedencia: string | null;
                 cargo: string | null;
+                capitan: boolean;
             }[];
         };
         LesionesJugador: {
@@ -10209,6 +10217,7 @@ export interface components {
              * @example Juvenil A
              */
             procedencia: string | null;
+            capitan: boolean;
             convocado: boolean;
             /** @description true titular, false suplente; null si no se ha registrado */
             titular: boolean | null;

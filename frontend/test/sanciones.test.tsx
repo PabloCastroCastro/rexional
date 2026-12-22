@@ -18,6 +18,7 @@ const jugador = (jugadorId: string, nombre: string, dorsal: number): JugadorPlan
   enDinamica: true,
   procedencia: null,
   cargo: null,
+  capitan: false,
   lesion: null,
 })
 
@@ -72,6 +73,7 @@ function conSanciones(p = senior26) {
           enDinamica: true,
           procedencia: null,
           cargo: null,
+          capitan: false,
         },
       ],
     })

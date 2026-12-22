@@ -331,7 +331,7 @@ async function exigirFicha(
   { multable = false } = {},
 ) {
   const [ficha] = await db
-    .select({ enDinamica: fichas.enDinamica, tipo: fichas.tipo })
+    .select({ enDinamica: fichas.enDinamica, tipo: fichas.tipo, capitan: fichas.capitan })
     .from(fichas)
     .where(and(eq(fichas.plantillaId, plantillaId), eq(fichas.jugadorId, jugadorId)))
   if (!ficha) {
@@ -350,6 +350,7 @@ async function exigirFicha(
       'Es un invitado solo para partidos: no tiene multas',
     )
   }
+  return ficha
 }
 
 const sumaCentimos = (condicion: SQL) =>
@@ -360,7 +361,8 @@ const CuerpoMultaCatalogo = z
     jugadorId: EsquemaUuid,
     motivoId: EsquemaUuid,
     importeCentimos: EsquemaImporteMulta.optional().openapi({
-      description: 'Si no se indica, el del catálogo',
+      description:
+        'Si no se indica, el del catálogo; el doble si es capitán y la plantilla lo tiene activado (GH-360)',
     }),
     fecha: EsquemaFecha.optional(),
   })
@@ -499,7 +501,7 @@ export const rutasMultasJugadores = () =>
         tags: ['Multas'],
         summary: 'Poner una multa',
         description:
-          'Delegado o superior. Con `motivoId`, copia la descripción y el importe del motivo activo del catálogo (el importe se puede cambiar); con `motivo`, texto libre e importe obligatorio. La fecha, por defecto, es hoy. No se multa a los invitados que solo vienen a los partidos.',
+          'Delegado o superior. Con `motivoId`, copia la descripción y el importe del motivo activo del catálogo (el doble a los capitanes si la plantilla tiene `capitanesPaganDoble`; el importe se puede cambiar); con `motivo`, texto libre e importe obligatorio. La fecha, por defecto, es hoy. No se multa a los invitados que solo vienen a los partidos.',
         middleware: [requireRol('delegado'), sinMultas] as const,
         request: {
           params: ParamPlantilla,
@@ -519,7 +521,9 @@ export const rutasMultasJugadores = () =>
       async (c) => {
         const datos = c.req.valid('json')
         const plantillaId = c.var.plantilla.id
-        await exigirFicha(plantillaId, datos.jugadorId, 400, { multable: true })
+        const { capitan } = await exigirFicha(plantillaId, datos.jugadorId, 400, {
+          multable: true,
+        })
 
         let motivo: string
         let importe: number | undefined = datos.importeCentimos
@@ -547,7 +551,9 @@ export const rutasMultasJugadores = () =>
             )
           }
           motivo = delCatalogo.descripcion
-          importe ??= delCatalogo.importeCentimos
+          // A los capitanes, el doble si la plantilla lo tiene así (GH-360)
+          const veces = capitan && c.var.plantilla.capitanesPaganDoble ? 2 : 1
+          importe ??= delCatalogo.importeCentimos * veces
           motivoId = datos.motivoId
         } else {
           motivo = datos.motivo

@@ -59,6 +59,7 @@ export const EsquemaJugadorPlantilla = z
       description: 'Solo del cuerpo técnico. No da ningún rol en la aplicación',
       example: 'Entrenador',
     }),
+    capitan: z.boolean().openapi({ description: 'Puede haber varios en la plantilla (GH-360)' }),
     lesion: EsquemaLesionActual,
   })
   .openapi('JugadorPlantilla')
@@ -103,6 +104,7 @@ const EsquemaTrayectoria = z
         enDinamica: z.boolean(),
         procedencia: z.string().nullable(),
         cargo: z.string().nullable(),
+        capitan: z.boolean(),
       }),
     ),
   })
@@ -158,6 +160,7 @@ export const columnasJugadorPlantilla = {
   enDinamica: fichas.enDinamica,
   procedencia: procedenciaFicha,
   cargo: fichas.cargo,
+  capitan: fichas.capitan,
   // La de hoy (GH-230)
   lesion: lesionEn(hoySql),
 }
@@ -345,6 +348,9 @@ const CuerpoEdicion = z
         'Pasa de jugador a cuerpo técnico (con su `cargo`; pierde el dorsal y la posición) o al revés. No se aplica a los invitados',
     }),
     cargo: EsquemaCargo.optional().openapi({ description: 'Solo del cuerpo técnico' }),
+    capitan: z.boolean().optional().openapi({
+      description: 'Solo de los jugadores con ficha propia: ni invitados ni cuerpo técnico',
+    }),
   })
   .strict()
   .refine((d) => Object.values(d).some((v) => v !== undefined), {
@@ -562,7 +568,7 @@ export const rutasJugadoresPlantilla = () =>
         tags: ['Jugadores'],
         summary: 'Editar un jugador de la plantilla',
         description:
-          'Delegado o superior. El nombre es del jugador y cambia en todas sus temporadas; dorsal, posición y `activo` son de su ficha en esta plantilla. `activo: false` da de baja y `activo: true` reactiva. `enDinamica` y `procedencia`, solo en los invitados: al apagar `enDinamica` se conservan sus asistencias y multas. `tipo` pasa a un jugador al cuerpo técnico (con `cargo`) o al revés: conserva sus multas y lo registrado en entrenos y partidos, y al pasar al cuerpo técnico deja libre su dorsal.',
+          'Delegado o superior. El nombre es del jugador y cambia en todas sus temporadas; dorsal, posición y `activo` son de su ficha en esta plantilla. `activo: false` da de baja y `activo: true` reactiva. `enDinamica` y `procedencia`, solo en los invitados: al apagar `enDinamica` se conservan sus asistencias y multas. `tipo` pasa a un jugador al cuerpo técnico (con `cargo`) o al revés: conserva sus multas y lo registrado en entrenos y partidos, y al pasar al cuerpo técnico deja libre su dorsal y ya no es capitán. `capitan` no altera las multas ya puestas.',
         middleware: [requireRol('delegado')] as const,
         request: {
           params: ParamPlantilla.extend(ParamJugador),
@@ -605,10 +611,13 @@ export const rutasJugadoresPlantilla = () =>
         } else if (cambiosFicha.cargo !== undefined) {
           throw noValido('cargo', 'Solo el cuerpo técnico tiene cargo')
         }
+        if (cambiosFicha.capitan && tipo !== 'propia') {
+          throw noValido('capitan', 'Solo puede ser capitán un jugador de la plantilla')
+        }
         const alCambiarTipo = !cambiaTipo
           ? {}
           : tipo === 'tecnico'
-            ? { dorsal: null, posicion: null, enDinamica: false }
+            ? { dorsal: null, posicion: null, enDinamica: false, capitan: false }
             : { cargo: null, enDinamica: true }
         const yaEsJugador = async () => {
           const otra = await fichaPropia(jid, c.var.plantilla.temporada)
@@ -741,6 +750,7 @@ export const rutasJugadoresClub = () =>
             enDinamica: fichas.enDinamica,
             procedencia: procedenciaFicha,
             cargo: fichas.cargo,
+            capitan: fichas.capitan,
           })
           .from(fichas)
           .innerJoin(plantillas, eq(plantillas.id, fichas.plantillaId))
