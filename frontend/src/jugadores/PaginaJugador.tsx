@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Pencil, RotateCcw, UserMinus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileText, Pencil, RotateCcw, UserMinus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Boton } from '../componentes/Boton'
@@ -22,6 +22,7 @@ import {
   useTrayectoria,
 } from './datos'
 import { FormularioJugador, type ModoFormulario } from './FormularioJugador'
+import { HojaInforme } from './InformeJugador'
 import estilos from './Jugadores.module.css'
 import {
   type EdicionLesion,
@@ -66,6 +67,7 @@ export function PaginaJugador() {
   const sanciones = useSanciones(plantilla.id)
   const misSanciones = sancionesDe(sanciones.data, jugadorId)
   const [sancionACorregir, setSancionACorregir] = useState<Sancion | null>(null)
+  const [informe, setInforme] = useState(false)
   const lista = `/plantillas/${plantilla.id}/jugadores`
   const { darDeBaja, reactivar, pendiente } = useBajaYReactivacion({
     alDarDeBaja: () => navegar(lista),
@@ -115,6 +117,8 @@ export function PaginaJugador() {
   // El cuerpo técnico (GH-359): multas y temporadas, sin partidos, entrenos ni lesiones
   const tecnico = jugador.tipo === 'tecnico'
   const gestiona = puedeGestionarJugadores(plantilla)
+  // El informe (GH-148): el cuerpo técnico, el de cualquier jugador; el jugador, el suyo
+  const conInforme = !tecnico && (gestiona || plantilla.jugadorId === jugadorId)
   // Sin fila (no ha jugado, o es un invitado sin minutos), todo a cero
   const suyas = estadisticas.data?.jugadores.find((j) => j.jugadorId === jugadorId)
   // Arriba lo jugado; abajo lo que ha hecho en el campo
@@ -286,9 +290,18 @@ export function PaginaJugador() {
 
       {gestiona && !tecnico && <HistorialLesiones historial={lesiones.data?.historial ?? []} />}
 
-      {gestiona && (
+      {(gestiona || conInforme) && (
         <div className={estilos.accionFinal}>
-          {jugador.activo && !tecnico && !lesionActual && lesiones.isSuccess && (
+          {conInforme && (
+            <Boton
+              variante="secundario"
+              icono={<FileText aria-hidden size={18} />}
+              onClick={() => setInforme(true)}
+            >
+              Exportar en PDF
+            </Boton>
+          )}
+          {gestiona && jugador.activo && !tecnico && !lesionActual && lesiones.isSuccess && (
             <Boton
               variante="secundario"
               icono={<IconoEstado estado="lesion" size={18} />}
@@ -297,7 +310,7 @@ export function PaginaJugador() {
               Marcar lesión
             </Boton>
           )}
-          {jugador.activo ? (
+          {!gestiona ? null : jugador.activo ? (
             <Boton
               variante="texto"
               className={estilos.textoPeligro}
@@ -321,6 +334,12 @@ export function PaginaJugador() {
       )}
 
       <FormularioJugador modo={formulario} alCerrar={() => setFormulario(null)} />
+      <HojaInforme
+        jugadorId={jugadorId}
+        nombre={nombreCompleto(jugador)}
+        abierta={informe}
+        alCerrar={() => setInforme(false)}
+      />
       <HojaCorregirSancion
         jugadorId={jugadorId}
         sancion={sancionACorregir}

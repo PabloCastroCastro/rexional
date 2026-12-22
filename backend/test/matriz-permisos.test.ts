@@ -96,6 +96,8 @@ const MATRIZ: Ruta[] = [
   // Historial (GH-361): el jugador, solo el suyo
   ['verDatos', 'GET', '/plantillas/{id}/jugadores/{jid}/entrenos'],
   ['verDatos', 'GET', '/plantillas/{id}/jugadores/{jid}/partidos'],
+  // Informe en PDF (GH-148): el jugador, solo el suyo
+  ['verDatos', 'GET', '/plantillas/{id}/jugadores/{jid}/informe.pdf'],
   // Sanciones (GH-231): las ve cualquier miembro
   ['ver', 'GET', '/plantillas/{id}/sanciones'],
   ['gestionar', 'PUT', '/plantillas/{id}/sanciones/ajuste', { partidos: 'muchos' }],

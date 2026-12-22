@@ -2,7 +2,7 @@
 
 # Se instalan como el usuario node: en desarrollo node_modules vive en un volumen en el que
 # Vite necesita escribir su caché (node_modules/.vite)
-FROM node:24-alpine AS deps
+FROM node:24.24-alpine AS deps
 WORKDIR /app
 RUN chown node:node /app
 USER node

@@ -16,6 +16,7 @@ import { rutasEstadisticas, rutasEstadisticasClub } from './rutas/estadisticas.j
 import { rutasExportacion } from './rutas/exportacion.js'
 import { rutasFichaEquipoClub, rutasFichaEquipoPlantilla } from './rutas/fichaEquipo.js'
 import { rutasHistorial } from './rutas/historial.js'
+import { rutasInformeJugador } from './rutas/informeJugador.js'
 import {
   rutasInvitacionesClub,
   rutasInvitacionesPlantilla,
@@ -40,7 +41,7 @@ export const infoOpenApi = {
   openapi: '3.1.0',
   info: {
     title: 'API de Vestuario',
-    version: '1.13.0',
+    version: '1.14.0',
     description:
       'API REST de Vestuario. Todas las rutas cuelgan de /api. Errores con el formato { error: { codigo, mensaje, detalles? } }.',
   },
@@ -83,6 +84,7 @@ export function crearApp(dependencias: Partial<Dependencias> = {}) {
   app.route('/', rutasJugadoresClub())
   app.route('/', rutasLesiones())
   app.route('/', rutasHistorial())
+  app.route('/', rutasInformeJugador())
   app.route('/', rutasSanciones())
   app.route('/', rutasFichaEquipoClub())
   app.route('/', rutasFichaEquipoPlantilla())

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { crearApp } from '../src/app.js'
 import { db, pool } from '../src/db/cliente.js'
 import { clubes, jugadores, membresias, participaciones, user } from '../src/db/schema/index.js'
-import { crearUsuario, iniciarSesion, ORIGEN } from './utilidades.js'
+import { crearUsuario, iniciarSesion, ORIGEN, textoPdf } from './utilidades.js'
 
 // Historial de entrenos y partidos de un jugador (GH-361)
 
@@ -192,6 +192,89 @@ describe('partidos del jugador', () => {
     ])
     expect(filas[0]).toMatchObject({ golesFavor: 2, golesContra: 1 })
     expect((await historial('partidos', ids.hugo))[0]).toMatchObject({ situacion: 'no_convocado' })
+  })
+})
+
+describe('informe en PDF (GH-148)', () => {
+  const informe = async (id: string | undefined, consulta = '', quien = 'delegado') =>
+    app.request(`/api${senior(`/jugadores/${id}/informe.pdf${consulta}`)}`, {
+      headers: { origin: ORIGEN, cookie: cookies[quien] ?? '' },
+    })
+  const texto = async (res: Response) => {
+    expect(res.status).toBe(200)
+    return (await textoPdf(res)).replace(/\s+/g, ' ')
+  }
+
+  it('lleva el resumen, cada partido, cada entreno y las multas, sin los datos sensibles', async () => {
+    const { brais } = ids
+    const multa = await pedir(
+      'POST',
+      senior('/multas'),
+      { jugadorId: brais, motivo: 'Llegar tarde', importeCentimos: 500, fecha: '2026-09-10' },
+      201,
+    )
+    await pedir('PATCH', senior(`/multas/${multa.id}`), { fechaPago: '2026-09-20' })
+    const lesion = (await pedir('GET', senior(`/jugadores/${brais}/lesiones`))).actual
+    await pedir('PATCH', senior(`/jugadores/${brais}/lesiones/${lesion.id}`), { nota: 'Tobillo' })
+
+    const res = await informe(brais)
+    expect(res.headers.get('content-type')).toBe('application/pdf')
+    expect(res.headers.get('content-disposition')).toMatch(
+      /^inline; filename="informe-brais-\d{4}-\d{2}-\d{2}\.pdf"$/,
+    )
+    const t = await texto(res)
+    for (const esperado of [
+      'CD Historial',
+      'Senior · Temporada 2026-27',
+      'Dorsal 7',
+      // Fue a 1 de los 3 entrenos en los que está registrado
+      '33 %',
+      "06/09/2026 Titular · Liga 2–1 Titular 60' 1 roja",
+      '13/09/2026 Sanción · Liga 2–1 No convocado – sancionado',
+      '01/09/2026 20:00 Fue',
+      '03/09/2026 20:00 Justificada',
+      '10/09/2026 20:00 Sin registrar',
+      '15/09/2026 20:00 Sin pasar lista',
+      '10/09/2026 Llegar tarde 5,00 € 20/09/2026',
+    ]) {
+      expect(t).toContain(esperado)
+    }
+    for (const sensible of ['Trabajo', 'Lesiones', 'lesionado', 'Tobillo']) {
+      expect(t).not.toContain(sensible)
+    }
+    // Lo más antiguo, primero
+    expect(t.indexOf('06/09/2026')).toBeLessThan(t.indexOf('13/09/2026'))
+  })
+
+  it('con los datos sensibles, las lesiones y los motivos; la nota, solo para el cuerpo técnico', async () => {
+    const t = await texto(await informe(ids.brais, '?sensibles=true'))
+    expect(t).toContain('Justificada: Trabajo')
+    expect(t).toMatch(/Lesión · Liga 2–1 No convocado – lesionado/)
+    expect(t).toContain('10/10/2026 En curso Tobillo')
+
+    const suyo = await texto(await informe(ids.brais, '?sensibles=true', 'jugador'))
+    expect(suyo).toContain('Trabajo')
+    expect(suyo).toContain('10/10/2026 En curso')
+    expect(suyo).not.toContain('Tobillo')
+  })
+
+  it('sin las multas activadas, no salen', async () => {
+    await pedir('PATCH', senior(''), { multasActivas: false }, 200, 'admin')
+    expect(await texto(await informe(ids.brais))).not.toContain('Multas')
+    await pedir('PATCH', senior(''), { multasActivas: true }, 200, 'admin')
+  })
+
+  it('sin nada registrado también sale', async () => {
+    const t = await texto(await informe(ids.hugo))
+    expect(t).toContain('Invitado (A prueba)')
+    expect(t).toContain('Todavía no hay entrenos.')
+    expect(t).toContain('No tiene multas.')
+  })
+
+  it('el rol jugador, solo el suyo; el cuerpo técnico no tiene', async () => {
+    expect((await informe(ids.brais, '', 'jugador')).status).toBe(200)
+    expect((await informe(ids.zoe, '', 'jugador')).status).toBe(403)
+    expect((await informe(ids.tomas)).status).toBe(404)
   })
 })
 

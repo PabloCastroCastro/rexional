@@ -53,7 +53,7 @@ main() {
     ref=$tag
     git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null || error "No existe el tag $tag"
     echo "== Copia de seguridad antes de desplegar"
-    if "${compose[@]}" ps --status running --services | grep -qx db; then
+    if grep -qx db <<<"$("${compose[@]}" ps --status running --services)"; then
       "$dir/scripts/backup.sh" pro
     else
       echo "Primer despliegue: aún no hay base de datos que copiar"
@@ -63,7 +63,10 @@ main() {
   echo "$anterior → $(git rev-parse --short HEAD) ($ref)"
 
   echo "== Imágenes y servicios"
-  "${compose[@]}" up -d --build --wait --wait-timeout 300 --remove-orphans
+  # --pull: con la versión menor fijada, los parches de las imágenes base llegan en cada despliegue
+  "${compose[@]}" build --pull
+  guardar_registros "$raiz/registros" "$entorno"
+  "${compose[@]}" up -d --wait --wait-timeout 300 --remove-orphans
   # La red por defecto de antes de GH-55, si queda: ya no la usa nadie
   docker network rm "${proyecto}_default" >/dev/null 2>&1 || true
 
@@ -79,6 +82,25 @@ main() {
   if [[ -f /var/run/reboot-required ]]; then
     echo "Aviso: el servidor necesita reiniciarse para terminar de aplicar actualizaciones" >&2
   fi
+}
+
+# Docker borra los registros de un contenedor al sustituirlo: antes se guardan, y quedan los de los 10
+# últimos despliegues de cada entorno (los lee errores.sh). Llevan IP: solo los lee este usuario. Si
+# falla, no impide desplegar.
+guardar_registros() {
+  local dir=$1 entorno=$2 servicio archivo fecha
+  fecha=$(date '+%Y%m%d-%H%M%S')
+  mkdir -p "$dir" && chmod 700 "$dir" || return 0
+  for servicio in backend proxy; do
+    docker inspect "vestuario-$entorno-$servicio-1" >/dev/null 2>&1 || continue
+    archivo="$dir/$entorno-$fecha-$servicio.log.gz"
+    if (umask 077 && docker logs --timestamps "vestuario-$entorno-$servicio-1" 2>&1 | gzip >"$archivo"); then
+      find "$dir" -maxdepth 1 -name "$entorno-*-$servicio.log.gz" | sort -r | tail -n +11 | xargs -r rm -f
+    else
+      rm -f "$archivo"
+      echo "Aviso: no se han podido guardar los registros de $servicio" >&2
+    fi
+  done
 }
 
 error() {

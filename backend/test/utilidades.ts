@@ -50,7 +50,7 @@ export async function iniciarSesion(app: App, email: string) {
 // separado y los importes llevan espacio duro: los espacios se normalizan
 export async function textoPdf(res: Response) {
   const datos = new Uint8Array(await res.arrayBuffer())
-  const documento = await getDocument({ data: datos, verbosity: 0, isEvalSupported: false }).promise
+  const documento = await getDocument({ data: datos, verbosity: 0 }).promise
   const paginas: string[] = []
   for (let n = 1; n <= documento.numPages; n++) {
     const contenido = await (await documento.getPage(n)).getTextContent()
@@ -61,6 +61,6 @@ export async function textoPdf(res: Response) {
         .replace(/\s+/g, ' '),
     )
   }
-  await documento.destroy()
+  await documento.loadingTask.destroy()
   return paginas.join('\n')
 }

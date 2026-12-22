@@ -113,7 +113,7 @@ const columnas = {
   nota: lesiones.nota,
 }
 
-async function lesionesDe(clubId: string, jugadorId: string, conTodo: boolean) {
+export async function lesionesDe(clubId: string, jugadorId: string, conTodo: boolean) {
   const delJugador = and(eq(lesiones.clubId, clubId), eq(lesiones.jugadorId, jugadorId))
   const [actual] = await db
     .select(columnas)

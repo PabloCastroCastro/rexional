@@ -387,7 +387,6 @@ describe('plan en PDF', () => {
     const documento = await getDocument({
       data: new Uint8Array(await (await pedir('GET', pdf(conFoto), 'jugador')).arrayBuffer()),
       verbosity: 0,
-      isEvalSupported: false,
     }).promise
     const pagina = await documento.getPage(1)
     const operaciones = await pagina.getOperatorList()
@@ -404,7 +403,7 @@ describe('plan en PDF', () => {
       .replace(/\s+/g, ' ')
     expect(textoFotos).toContain('Vídeo: Salida del Celta')
     expect(textoFotos).toContain('Tiene vídeo: verlo en la app')
-    await documento.destroy()
+    await documento.loadingTask.destroy()
 
     const vacio = await nuevoEntreno('2026-11-05', null, null)
     const texto = await textoPdf(await pedir('GET', pdf(vacio), 'jugador'))

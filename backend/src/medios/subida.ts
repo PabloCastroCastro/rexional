@@ -35,10 +35,10 @@ const demasiadoGrande = (tipo: TipoArchivo['tipo'], maximo: number) =>
   )
 
 // «medios»: fotos y vídeos de un ejercicio. «planificacion»: PDF o fotos de un partido (GH-147), con
-// el límite de las fotos. «escudo»: el escudo del club (GH-28), solo PNG o WebP y con su límite
+// el límite de las fotos. «escudo»: el escudo del club (GH-28), PNG, JPEG o WebP y con su límite
 export type Admite = 'medios' | 'planificacion' | 'escudo'
 
-const ESCUDO = ['image/png', 'image/webp']
+const ESCUDO = ['image/png', 'image/jpeg', 'image/webp']
 const escudoGrande = (maximo: number) =>
   new ErrorApi(
     413,
@@ -126,7 +126,7 @@ export async function recibirArchivo(
                 new ErrorApi(
                   415,
                   'tipo_no_admitido',
-                  'El escudo tiene que ser una imagen PNG o WebP',
+                  'El escudo tiene que ser una imagen PNG, JPG o WebP',
                 ),
               )
             }

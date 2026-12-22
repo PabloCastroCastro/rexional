@@ -692,6 +692,33 @@ async function comprobarConvocados(tx: Tx, partidoId: string, lista: string[]) {
   }
 }
 
+// Sus cifras en cada plantilla en la que tiene ficha, la temporada más reciente primero. También para
+// el informe del jugador (GH-148).
+export async function temporadasDeJugador(jid: string) {
+  const a = acumulados({ jugadorId: jid })
+  return db
+    .select({
+      plantillaId: plantillas.id,
+      plantilla: plantillas.nombre,
+      temporada: plantillas.temporada,
+      dorsal: fichas.dorsal,
+      tipo: fichas.tipo,
+      ...a.columnas,
+    })
+    .from(fichas)
+    .innerJoin(plantillas, eq(plantillas.id, fichas.plantillaId))
+    .leftJoin(
+      a.enCampo,
+      and(eq(a.enCampo.plantillaId, fichas.plantillaId), eq(a.enCampo.jugadorId, fichas.jugadorId)),
+    )
+    .leftJoin(
+      a.eventos,
+      and(eq(a.eventos.plantillaId, fichas.plantillaId), eq(a.eventos.jugadorId, fichas.jugadorId)),
+    )
+    .where(eq(fichas.jugadorId, jid))
+    .orderBy(sql`${plantillas.temporada} desc`, asc(plantillas.nombre))
+}
+
 export const rutasEstadisticasClub = () =>
   new OpenAPIHono<EnvClub>({ defaultHook: validacionFallida }).openapi(
     createRoute({
@@ -725,34 +752,7 @@ export const rutasEstadisticasClub = () =>
         .where(and(eq(jugadores.id, jid), eq(jugadores.clubId, c.var.club.id)))
       if (!jugador) throw new ErrorApi(404, 'no_encontrado', 'No existe ese jugador en el club')
 
-      const a = acumulados({ jugadorId: jid })
-      const temporadas = await db
-        .select({
-          plantillaId: plantillas.id,
-          plantilla: plantillas.nombre,
-          temporada: plantillas.temporada,
-          dorsal: fichas.dorsal,
-          tipo: fichas.tipo,
-          ...a.columnas,
-        })
-        .from(fichas)
-        .innerJoin(plantillas, eq(plantillas.id, fichas.plantillaId))
-        .leftJoin(
-          a.enCampo,
-          and(
-            eq(a.enCampo.plantillaId, fichas.plantillaId),
-            eq(a.enCampo.jugadorId, fichas.jugadorId),
-          ),
-        )
-        .leftJoin(
-          a.eventos,
-          and(
-            eq(a.eventos.plantillaId, fichas.plantillaId),
-            eq(a.eventos.jugadorId, fichas.jugadorId),
-          ),
-        )
-        .where(eq(fichas.jugadorId, jid))
-        .orderBy(sql`${plantillas.temporada} desc`, asc(plantillas.nombre))
+      const temporadas = await temporadasDeJugador(jid)
       return c.json({ ...jugador, temporadas, totales: sumar(temporadas) }, 200)
     },
   )

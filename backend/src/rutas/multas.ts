@@ -303,7 +303,7 @@ const pagoAnterior = () =>
   )
 
 // Multas de la plantilla con los datos del jugador, la más reciente primero
-function consultaMultas(plantillaId: string, ...filtros: (SQL | undefined)[]) {
+export function consultaMultas(plantillaId: string, ...filtros: (SQL | undefined)[]) {
   return db
     .select(columnasMulta)
     .from(multas)

@@ -93,6 +93,7 @@ Este documento recoge todas las decisiones funcionales, técnicas y de organizac
 - **Cuerpo técnico en la plantilla** (GH-359): entrenadores, delegados y demás, con su cargo y sin dorsal ni posición. Tienen multas como cualquier jugador, pero no salen en los entrenos, las convocatorias ni las estadísticas. Se añaden desde «Añadir», eligiendo «Cuerpo técnico», y van en su propio bloque. Al editar se puede pasar de jugador a cuerpo técnico o al revés, y se conserva lo registrado. Una persona puede serlo en varias plantillas la misma temporada, también si es jugador de otra. No da ningún rol en la app.
 - **Capitanes** (GH-360): uno o varios jugadores con ficha propia, por plantilla y temporada. Se marcan al editar al jugador y llevan una «C» junto al nombre en Plantilla, en su ficha y en la convocatoria (no en el mensaje de WhatsApp).
 - **Historial de cada jugador** (GH-361), en dos páginas a las que se llega desde su ficha: sus entrenos por meses (asistió, faltó, justificada con su motivo, sin registrar o sin pasar lista) y sus partidos jugados (titular o suplente con sus minutos, convocado, no convocado o sin convocatoria, y si estaba lesionado o sancionado). El rol jugador solo ve el suyo; el cuerpo técnico no tiene.
+- **Informe del jugador en PDF** (GH-148), desde «Exportar en PDF» en su ficha: resumen de la temporada en esa plantilla, cada partido, cada entreno, sus multas (si están activadas) y sus otras temporadas. Las lesiones y los motivos de las ausencias solo salen si se marca la casilla, que empieza desmarcada. El rol jugador solo puede exportar el suyo y, de las lesiones, solo la que tiene en curso y sin la nota; el cuerpo técnico no tiene informe.
 - Lista ordenada por dorsal y, a igualdad, por apellidos y nombre (quien no tiene apellidos, por su nombre). En cada jugador se muestra su porcentaje de asistencia y su deuda de multas pendiente (cuando existan esos módulos).
 
 ### 2.3 Entrenamientos y asistencia
@@ -134,7 +135,7 @@ Este documento recoge todas las decisiones funcionales, técnicas y de organizac
 - Pantalla de configuración con dos partes:
   - **Datos de la plantilla** (entrenador o superior): nombre y categoría. La temporada es fija.
   - **Identidad del club** (solo administradores del club): nombre del club, escudo y dos colores (principal y secundario), comunes a todas sus categorías.
-- Escudo en PNG o WebP (SVG excluido inicialmente por seguridad), tamaño máximo configurable (`MAX_ESCUDO_MB`, 2 MB por defecto). Se guarda como WebP de hasta 512 px por lado, sin recortar y sin metadatos, y se puede quitar para volver al logo genérico.
+- Escudo en PNG, JPG o WebP (SVG excluido inicialmente por seguridad), tamaño máximo configurable (`MAX_ESCUDO_MB`, 2 MB por defecto). Se recomienda PNG con fondo transparente: a un JPG no se le quita el fondo blanco. Se guarda como WebP de hasta 512 px por lado, sin recortar y sin metadatos, y se puede quitar para volver al logo genérico.
 - Vista previa en vivo de la aplicación con los colores elegidos.
 - Al cambiar de plantilla activa, toda la interfaz adopta el escudo y los colores de su club.
 - Contraste automático: el texto sobre el color principal se muestra en blanco o negro según su luminosidad.
@@ -687,7 +688,7 @@ Prefijo `/api`. JSON. Todas las rutas de la plantilla cuelgan de `/plantillas`, 
 | Clubes | `GET /clubes` (los míos: los que administro, aunque no tengan plantillas, y aquellos en los que tengo un rol) | Autenticado |
 | | `POST /clubes` (el creador pasa a ser administrador) | Autenticado |
 | | `GET /clubes/:cid` (datos e identidad visual) | Miembro de alguna plantilla del club |
-| | `PATCH /clubes/:cid` (nombre y colores en hexadecimal; null vuelve al color por defecto) · `PUT` · `DELETE /clubes/:cid/escudo` (multipart: PNG o WebP) | Administrador del club |
+| | `PATCH /clubes/:cid` (nombre y colores en hexadecimal; null vuelve al color por defecto) · `PUT` · `DELETE /clubes/:cid/escudo` (multipart: PNG, JPEG o WebP) | Administrador del club |
 | | `GET /clubes/:cid/escudo` (WebP con caché larga) | Miembro del club |
 | | `GET /clubes/:cid/jugadores?q=` (jugadores del club, para añadirlos a una plantilla) | Delegado en alguna plantilla del club |
 | | `GET /clubes/:cid/jugadores/:jid` (ficha y trayectoria por temporadas) | Delegado en alguna plantilla del club (jugador: solo la suya) |
@@ -699,6 +700,7 @@ Prefijo `/api`. JSON. Todas las rutas de la plantilla cuelgan de `/plantillas`, 
 | | `DELETE /plantillas/:id` (con confirmación del nombre; borra también sus datos) | Administrador del club |
 | Jugadores | `GET /plantillas/:id/jugadores?activos=` (fichas con los datos del jugador) | Miembro (jugador: asistencia y deuda solo suyas) |
 | | `GET /plantillas/:id/jugadores/:jid/entrenos` · `GET /plantillas/:id/jugadores/:jid/partidos` (historial del jugador) | Miembro (jugador: solo el suyo) |
+| | `GET /plantillas/:id/jugadores/:jid/informe.pdf?sensibles=true` (informe del jugador en PDF; `sensibles` añade las lesiones y los motivos de las ausencias) | Miembro (jugador: solo el suyo) |
 | | `POST /plantillas/:id/jugadores` (jugador nuevo o `jugador_id` existente del club) · `PATCH /plantillas/:id/jugadores/:jid` | Delegado |
 | | `POST /plantillas/:id/jugadores/lote` (varios con ficha propia, sin dorsal; todos o ninguno; GH-197) | Delegado |
 | Entrenos | `GET /plantillas/:id/horario` | Miembro |
@@ -809,11 +811,11 @@ Una issue está terminada cuando: cumple sus criterios de aceptación en el ento
 | 2 · Entrenos | Pasar lista, historial y porcentaje de asistencia | v1.0.0 |
 | 3 · Convocatorias | Partidos, convocados y mensaje de WhatsApp | v1.0.0 |
 | 4 · Multas | Catálogo, registro, cobro, deudas y caja. Paridad con el MVP y primer despliegue en el servidor | v1.0.0 |
-| 5 · Personalización | Escudo y colores por club | v1.1.0, con GH-101 y GH-102, y v1.9.0, con GH-27, GH-28, GH-29, GH-30 y GH-221 |
-| 6 · Estadísticas | Resultado, participaciones, eventos, estadísticas de temporada y trayectoria de cada jugador | v1.1.0; después se añadieron GH-134, GH-147, GH-149, GH-151, GH-153 y GH-155, en v1.3.0, GH-164, en v1.4.0, GH-168, en v1.5.0, y GH-154, pendiente |
+| 5 · Personalización | Escudo y colores por club | v1.1.0, con GH-101 y GH-102, v1.9.0, con GH-27, GH-28, GH-29, GH-30 y GH-221, y v1.14.0, con GH-225 |
+| 6 · Estadísticas | Resultado, participaciones, eventos, estadísticas de temporada y trayectoria de cada jugador | v1.1.0; después se añadieron GH-134, GH-147, GH-149, GH-151, GH-153 y GH-155, en v1.3.0, GH-164, en v1.4.0, y GH-168, en v1.5.0; GH-154, no planificada |
 | 7 · Planificación de entrenos | Biblioteca de ejercicios con fotos y vídeos, y sesiones planificadas | v1.2.0 |
-| 8 · Operación | Backups automáticos, restauración, logs y actualizaciones | en parte en v1.2.0, con GH-45 y GH-46; el resto, pendiente |
-| 9 · Exportar y compartir | Exportar y compartir sesiones y multas en PDF o texto, los datos de la temporada en Excel y asistencia desde WhatsApp | en parte en v1.3.0, con GH-131 y GH-132, en v1.5.0, con GH-170, y en v1.9.0, con GH-204 (y sus arreglos GH-209, GH-211 y GH-215); el resto, pendiente |
+| 8 · Operación | Backups automáticos, restauración, logs y actualizaciones | v1.2.0, con GH-45 y GH-46, y v1.14.0, con GH-47 y GH-48; GH-120, no planificada |
+| 9 · Exportar y compartir | Exportar y compartir sesiones y multas en PDF o texto, los datos de la temporada en Excel y asistencia desde WhatsApp | v1.3.0, con GH-131 y GH-132, v1.5.0, con GH-170, v1.9.0, con GH-204 (y sus arreglos GH-209, GH-211 y GH-215), y v1.14.0, con GH-148; GH-145, no planificada |
 | 10 · Roles en uso | Invitaciones, delegados y jugadores | v1.8.0, con GH-49, GH-50, GH-51, GH-52 y GH-53 |
 | 11 · Exposición pública | Bastionado, aislamiento, cabeceras, límites y publicación con Tailscale Funnel | en parte en v1.6.0, con GH-54, GH-55, GH-57, GH-58, GH-177 y GH-56 (Funnel activo desde el 2026-11-11); v2.0.0, prevista |
 | 12 · Asistente de ejercicios | Claves de API, diagrama táctico del ejercicio y generación de imágenes, animación y PDF en el servidor | v2.1.0, prevista |
@@ -852,11 +854,11 @@ Fuera de los ciclos, el rediseño de la interfaz salió en la v1.10.0: la ficha 
 | Ciclo 2 · Entrenos | Pasar lista, historial y porcentaje de asistencia (v1.0.0) |
 | Ciclo 3 · Convocatorias | Partidos, convocados y mensaje de WhatsApp (v1.0.0) |
 | Ciclo 4 · Multas | Catálogo, registro, cobro, deudas y caja. Paridad con el MVP y primer despliegue en el servidor (v1.0.0) |
-| Ciclo 5 · Personalización | Escudo y colores por club (v1.1.0, con GH-101 y GH-102, y v1.9.0, con GH-27, GH-28, GH-29, GH-30 y GH-221) |
-| Ciclo 6 · Estadísticas | Resultado, participaciones, eventos, estadísticas de temporada y trayectoria de cada jugador (v1.1.0; después se añadieron GH-134, GH-147, GH-149, GH-151, GH-153 y GH-155, en v1.3.0, GH-164, en v1.4.0, GH-168, en v1.5.0, y GH-154, pendiente) |
+| Ciclo 5 · Personalización | Escudo y colores por club (v1.1.0, con GH-101 y GH-102, v1.9.0, con GH-27, GH-28, GH-29, GH-30 y GH-221, y v1.14.0, con GH-225) |
+| Ciclo 6 · Estadísticas | Resultado, participaciones, eventos, estadísticas de temporada y trayectoria de cada jugador (v1.1.0; después se añadieron GH-134, GH-147, GH-149, GH-151, GH-153 y GH-155, en v1.3.0, GH-164, en v1.4.0, y GH-168, en v1.5.0; GH-154, no planificada) |
 | Ciclo 7 · Planificación de entrenos | Biblioteca de ejercicios con fotos y vídeos, y sesiones planificadas (v1.2.0) |
-| Ciclo 8 · Operación | Backups automáticos, restauración, logs y actualizaciones (en parte en v1.2.0, con GH-45 y GH-46; el resto, pendiente) |
-| Ciclo 9 · Exportar y compartir | Exportar y compartir sesiones y multas en PDF o texto, los datos de la temporada en Excel y asistencia desde WhatsApp (en parte en v1.3.0, con GH-131 y GH-132, en v1.5.0, con GH-170, y en v1.9.0, con GH-204 y sus arreglos GH-209, GH-211 y GH-215; el resto, pendiente) |
+| Ciclo 8 · Operación | Backups automáticos, restauración, logs y actualizaciones (v1.2.0, con GH-45 y GH-46, y v1.14.0, con GH-47 y GH-48; GH-120, no planificada) |
+| Ciclo 9 · Exportar y compartir | Exportar y compartir sesiones y multas en PDF o texto, los datos de la temporada en Excel y asistencia desde WhatsApp (v1.3.0, con GH-131 y GH-132, v1.5.0, con GH-170, v1.9.0, con GH-204 y sus arreglos GH-209, GH-211 y GH-215, y v1.14.0, con GH-148; GH-145, no planificada) |
 | Ciclo 10 · Roles en uso | Invitaciones, delegados y jugadores (v1.8.0, con GH-49, GH-50, GH-51, GH-52 y GH-53) |
 | Ciclo 11 · Exposición pública | Publicación con Tailscale Funnel en la Raspberry compartida: bastionado, aislamiento de Vestuario, cabeceras, límites de peticiones por usuario e IP y paso a producción pública (en parte en v1.6.0, con GH-54, GH-55, GH-57, GH-58, GH-177 y GH-56, con Funnel activo desde el 2026-11-11; v2.0.0, prevista) |
 | Ciclo 12 · Asistente de ejercicios | Claves de API, diagrama táctico del ejercicio y generación de imágenes, animación y PDF en el servidor (v2.1.0, prevista) |
@@ -1770,17 +1772,20 @@ Depende de GH-45.
 Casi todo está hecho desde GH-4: logs en JSON con pino (`backend/src/logger.ts`), una línea por petición con método, ruta, estado y duración, sin cuerpos, cabeceras ni parámetros de consulta (`backend/src/peticiones.ts`), y el healthcheck a nivel `debug`. Los estáticos los sirve nginx. La rotación de logs de los contenedores está configurada en los compose (`max-size: 10m`).
 
 **Criterios de aceptación**
-- [ ] Comando documentado en `docs/operacion.md` para consultar los errores y avisos recientes del backend en el servidor (por entorno), y los de nginx
+- [ ] `scripts/errores.sh`, documentado en `docs/operacion.md`: errores y avisos recientes del backend en el servidor (por entorno), y los de nginx
+- [ ] `deploy.sh` guarda los registros antes de sustituir los contenedores, que hasta ahora se perdían en cada despliegue
+- [ ] El número de logs de error, en el panel de estado de la Raspberry (Grafana)
 
 #### GH-48
 **Título:** Mantenimiento y actualizaciones
 **Etiquetas:** feature, infra, seguridad
 
-Las imágenes base ya tienen fijada la versión mayor (`node:24-alpine`, `postgres:18-alpine`, `nginx-unprivileged:1.30-alpine`).
+Las imágenes base solo tenían fijada la versión mayor, y nadie avisaba de las versiones nuevas.
 
 **Criterios de aceptación**
-- [ ] Dependabot para npm (los tres proyectos), imágenes Docker y GitHub Actions, con pull requests agrupadas contra `develop`
-- [ ] Decidido y aplicado el nivel de fijación de las imágenes base (versión menor o digest), de modo que Dependabot proponga las actualizaciones
+- [ ] Dependabot mensual para npm (backend y frontend), imágenes Docker, Compose y GitHub Actions, contra `develop`: menores y parches agrupados, cada versión mayor en su pull request; los de seguridad, cuando salen
+- [ ] Imágenes base fijadas a la versión menor, de modo que Dependabot proponga las actualizaciones; los parches llegan en cada despliegue
+- [ ] Actualizadas las dependencias con avisos de seguridad que tienen arreglo directo
 - [ ] Procedimiento documentado para actualizar PostgreSQL de versión mayor
 
 #### GH-120
@@ -1865,11 +1870,13 @@ Continuación de GH-132. El mensaje de multas para WhatsApp y el informe en PDF 
 Un informe con todo lo de un jugador en la temporada, no solo los partidos: asistencia a los entrenos con sus faltas y ausencias justificadas, minutos, goles, tarjetas y multas. Aparte de la ficha del jugador, para no llenarla.
 
 **Criterios de aceptación**
-- [ ] Informe en PDF de un jugador y una plantilla, con el motor de PDF común (GH-131): partidos y estadísticas, asistencia (porcentaje, faltas y justificadas con su motivo) y multas
+- [ ] Informe en PDF de un jugador y una plantilla, con el motor de PDF común (GH-131): resumen, partido a partido, entreno a entreno, multas (si están activadas) y otras temporadas
+- [ ] Casilla «Incluir lesiones y motivos de las ausencias», desmarcada por defecto
 - [ ] Se descarga o se comparte desde la ficha del jugador con el botón común de compartir; delegado o superior, y el jugador el suyo
+- [ ] El cuerpo técnico no tiene informe
 - [ ] Tests
 
-Por decidir al empezar: qué apartados entran y si también se hace el informe de toda la plantilla.
+Fuera de esta issue: el informe de toda la plantilla (para eso está el Excel de GH-170).
 
 #### GH-204
 **Título:** Marcar si voy a los próximos entrenos

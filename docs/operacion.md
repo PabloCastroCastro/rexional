@@ -36,7 +36,7 @@ Las subidas no rotan: la copia incremental solo crece con lo que se sube.
 
 ### Registro y avisos
 
-Todo queda en `/opt/vestuario/backups/backup.log`, una línea por paso con fecha y hora. Por ahora no hay avisos por mensaje: hay que mirar el registro de vez en cuando. Los avisos por Telegram están pendientes en GH-120.
+Todo queda en `/opt/vestuario/backups/backup.log`, una línea por paso con fecha y hora. El panel de estado de la Raspberry (Grafana, en `~/server-dashboard`, aparte de este repositorio) lee ese registro y avisa por Telegram si falta la copia del día o es demasiado pequeña, y si el disco se llena.
 
 - `ERROR: …`: la copia ha fallado y no se ha guardado nada a medias.
 - `AVISO: quedan N GB libres…`: hay menos de `VESTUARIO_MIN_LIBRE_GB` (5 por defecto) libres en el disco.
@@ -106,3 +106,65 @@ scp -r $env:USERPROFILE\Vestuario\copias\subidas-pro genzo:/opt/vestuario/backup
 El 16 de octubre de 2026 se restauró la copia de producción `vestuario-pro-20261016-094039.sql.gz` en pruebas, con `--subidas`. El entorno respondió bien y el número de filas de todas las tablas coincidía con producción: usuarios, clubes, plantillas, 23 jugadores y fichas, 91 entrenos, 414 asistencias, 6 partidos, 79 convocados, 79 eventos, 5 actas, multas y las 10 migraciones. Restaurar en producción sin `--produccion` se rechazó.
 
 Conviene repetir la prueba cada pocos meses, o después de cambiar los scripts.
+
+## 4. Cambiar PostgreSQL de versión mayor
+
+Las versiones menores (18.7 → 18.8) las propone Dependabot y se despliegan como cualquier cambio. La mayor (18 → 19), no: los datos de una no los lee la otra, y la imagen se niega a arrancar si los encuentra. Se pasa con una copia, en un **volumen nuevo**, y el antiguo se queda intacto por si hay que volver.
+
+El 22 de diciembre de 2026 se probó en local el paso de 18 a 19: la copia se cargó con las mismas filas en todas las tablas y los tests de restricciones, estadísticas e historial pasaron.
+
+### Preparar el cambio
+
+En una rama, y con su release como cualquier otra:
+
+1. En `docker-compose.yml`, la imagen nueva (`postgres:19.X-alpine`) y el volumen de datos con otro nombre, en el servicio `db` y en `volumes`: `db-data` → `db-data-19`.
+2. Lo mismo en `docker-compose.dev.yml`; en local basta con volver a cargar los datos de ejemplo.
+3. La imagen de la CI (`.github/workflows/ci.yml`), `postgres:19-alpine`.
+4. Leer las notas de la versión, por si algo que usa la aplicación ha cambiado.
+
+### Primero, en pruebas
+
+```bash
+/opt/vestuario/pruebas/scripts/backup.sh pruebas
+/opt/vestuario/pruebas/scripts/deploy.sh pruebas      # arranca con la base de datos vacía
+/opt/vestuario/pruebas/scripts/restaurar.sh pruebas /opt/vestuario/backups/vestuario-pruebas-AAAAMMDD-HHMMSS.sql.gz
+```
+
+Comprobar que se entra y que están los datos.
+
+### En producción
+
+A una hora sin uso: la aplicación no funciona desde que se para el backend hasta que termina la restauración.
+
+```bash
+cd /opt/vestuario/pro
+# Sin el backend nadie escribe nada después de la copia
+docker compose -p vestuario-pro -f docker-compose.yml -f docker-compose.servidor.yml stop backend
+scripts/deploy.sh pro vX.Y.Z      # hace la copia y arranca con la base de datos vacía
+ls -t /opt/vestuario/backups/vestuario-pro-*.sql.gz | head -1      # la copia que acaba de hacer
+scripts/restaurar.sh pro /opt/vestuario/backups/vestuario-pro-AAAAMMDD-HHMMSS.sql.gz --produccion
+```
+
+Las subidas (escudos, fotos y vídeos) van en otro volumen y no se tocan.
+
+### Volver atrás
+
+`deploy.sh pro` con el tag anterior: usa otra vez el volumen antiguo, con los datos de justo antes del cambio. Lo registrado después se pierde.
+
+Cuando la versión nueva lleve unas semanas bien, se borra el volumen antiguo: `docker volume rm vestuario-pro_db-data` (y el de pruebas).
+
+## 5. Registros y errores
+
+El backend escribe un registro en JSON por petición y por suceso, sin cuerpos, cabeceras ni parámetros; nginx, uno por petición. Docker guarda como mucho 5 archivos de 10 MB por contenedor.
+
+Los errores recientes de un entorno, del backend y de nginx:
+
+```bash
+/opt/vestuario/pro/scripts/errores.sh pro                 # últimas 24 horas
+/opt/vestuario/pro/scripts/errores.sh pro --desde 72      # últimas 72 horas
+/opt/vestuario/pro/scripts/errores.sh pro --avisos        # también los avisos: cada respuesta 4xx
+```
+
+Al desplegar, Docker borra los registros del contenedor anterior. Por eso `deploy.sh` los guarda antes en `/opt/vestuario/registros/` (los de los 10 últimos despliegues de cada entorno), y `errores.sh` también los lee.
+
+El panel de estado de la Raspberry muestra en la sección de Vestuario **«Logs de error»**: cuántos registros de nivel `error` o `fatal` escribe el backend, en total y por hora. No es lo mismo que «Errores del servidor», que son las respuestas 5xx: cuenta también lo que falla sin responder a nadie, como un vídeo que no se puede procesar, y una respuesta 500 suele dejar dos registros (la petición y su causa).

@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono'
+import { routePath } from 'hono/route'
 import { logger } from './logger.js'
 
 // Registra cada petición: método, ruta, estado y duración. Sin cuerpos, cabeceras ni parámetros de
@@ -9,7 +10,8 @@ export const registrarPeticiones = (): MiddlewareHandler => async (c, next) => {
   const estado = c.res.status
   const datos = {
     metodo: c.req.method,
-    ruta: c.req.routePath,
+    // La última que coincide es la del endpoint; sin el -1 sería la de este middleware, «/*»
+    ruta: routePath(c, -1),
     url: c.req.path,
     estado,
     ms: Math.round(performance.now() - inicio),
