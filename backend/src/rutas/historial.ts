@@ -82,7 +82,7 @@ const ParamJugador = z.object({
 })
 
 // La ficha de un jugador de la plantilla, no del cuerpo técnico; el rol jugador, solo la suya
-async function buscarFicha(c: { var: EnvPlantilla['Variables'] }, jugadorId: string) {
+export async function buscarFicha(c: { var: EnvPlantilla['Variables'] }, jugadorId: string) {
   if (!rolAlcanza(c.var.rol, 'delegado') && c.var.jugadorId !== jugadorId) {
     throw new ErrorApi(403, 'sin_permiso', 'Solo puedes ver tu propio historial')
   }
@@ -114,30 +114,7 @@ export const rutasHistorial = () =>
       async (c) => {
         const { jid } = c.req.valid('param')
         const ficha = await buscarFicha(c, jid)
-        const filas = await db
-          .select({
-            id: entrenos.id,
-            fecha: entrenos.fecha,
-            hora: sql<string | null>`to_char(${entrenos.hora}, 'HH24:MI')`,
-            horaFin: sql<string | null>`to_char(${entrenos.horaFin}, 'HH24:MI')`,
-            conLista: sql<boolean>`exists (select 1 from asistencias a where a.entreno_id = ${entrenos.id})`,
-            estado: asistencias.estado,
-            motivo: asistencias.motivo,
-          })
-          .from(entrenos)
-          .leftJoin(
-            asistencias,
-            and(eq(asistencias.entrenoId, entrenos.id), eq(asistencias.jugadorId, jid)),
-          )
-          .where(and(eq(entrenos.plantillaId, c.var.plantilla.id), lte(entrenos.fecha, hoy())))
-          .orderBy(desc(entrenos.fecha), sql`${entrenos.hora} desc nulls last`)
-        const soloRegistrados = ficha.tipo === 'invitado' && !ficha.enDinamica
-        return c.json(
-          filas.filter(
-            (e) => (e.conLista || e.fecha < hoy()) && (!soloRegistrados || e.estado !== null),
-          ),
-          200,
-        )
+        return c.json(await entrenosDeJugador(c.var.plantilla.id, jid, ficha), 200)
       },
     )
     .openapi(
@@ -155,56 +132,79 @@ export const rutasHistorial = () =>
       async (c) => {
         const { jid } = c.req.valid('param')
         await buscarFicha(c, jid)
-        const { id: plantillaId, clubId } = c.var.plantilla
-        const filas = await db
-          .select({
-            id: partidos.id,
-            rival: partidos.rival,
-            competicion: partidos.competicion,
-            fecha: partidos.fecha,
-            hora: sql<string | null>`to_char(${partidos.hora}, 'HH24:MI')`,
-            local: partidos.local,
-            golesFavor: partidos.golesFavor,
-            golesContra: partidos.golesContra,
-            conConvocatoria: sql<boolean>`exists (select 1 from convocados x where x.partido_id = ${partidos.id})`,
-            convocado: convocados.jugadorId,
-            titular: participaciones.titular,
-            minutos: participaciones.minutos,
-          })
-          .from(partidos)
-          .leftJoin(
-            convocados,
-            and(eq(convocados.partidoId, partidos.id), eq(convocados.jugadorId, jid)),
-          )
-          .leftJoin(
-            participaciones,
-            and(eq(participaciones.partidoId, partidos.id), eq(participaciones.jugadorId, jid)),
-          )
-          .where(and(eq(partidos.plantillaId, plantillaId), eq(partidos.estado, 'jugado')))
-          .orderBy(
-            desc(partidos.fecha),
-            sql`${partidos.hora} desc nulls last`,
-            desc(partidos.createdAt),
-          )
-        const susLesiones = await db
-          .select({ desde: lesiones.desde, alta: lesiones.alta })
-          .from(lesiones)
-          .where(and(eq(lesiones.clubId, clubId), eq(lesiones.jugadorId, jid)))
-        const { calculo } = await calcularDePlantilla(plantillaId)
-        return c.json(
-          filas.map(({ conConvocatoria, convocado, titular, ...p }) => ({
-            ...p,
-            situacion: situacionDe(conConvocatoria, convocado !== null, titular),
-            // El día del alta ya está recuperado, como en el resto de la aplicación
-            lesionado: susLesiones.some(
-              (l) => l.desde <= p.fecha && (l.alta === null || l.alta > p.fecha),
-            ),
-            sancionado: (calculo.antesDe.get(p.id)?.get(jid) ?? 0) > 0,
-          })),
-          200,
-        )
+        return c.json(await partidosDeJugador(c.var.plantilla, jid), 200)
       },
     )
+
+// Lo que consta del jugador en los entrenos pasados, el más reciente primero. También para su informe
+// en PDF (GH-148).
+export async function entrenosDeJugador(
+  plantillaId: string,
+  jid: string,
+  ficha: { tipo: string; enDinamica: boolean },
+) {
+  const filas = await db
+    .select({
+      id: entrenos.id,
+      fecha: entrenos.fecha,
+      hora: sql<string | null>`to_char(${entrenos.hora}, 'HH24:MI')`,
+      horaFin: sql<string | null>`to_char(${entrenos.horaFin}, 'HH24:MI')`,
+      conLista: sql<boolean>`exists (select 1 from asistencias a where a.entreno_id = ${entrenos.id})`,
+      estado: asistencias.estado,
+      motivo: asistencias.motivo,
+    })
+    .from(entrenos)
+    .leftJoin(
+      asistencias,
+      and(eq(asistencias.entrenoId, entrenos.id), eq(asistencias.jugadorId, jid)),
+    )
+    .where(and(eq(entrenos.plantillaId, plantillaId), lte(entrenos.fecha, hoy())))
+    .orderBy(desc(entrenos.fecha), sql`${entrenos.hora} desc nulls last`)
+  const soloRegistrados = ficha.tipo === 'invitado' && !ficha.enDinamica
+  return filas.filter(
+    (e) => (e.conLista || e.fecha < hoy()) && (!soloRegistrados || e.estado !== null),
+  )
+}
+
+// Su situación en los partidos jugados, el más reciente primero. También para el informe (GH-148).
+export async function partidosDeJugador(plantilla: { id: string; clubId: string }, jid: string) {
+  const { id: plantillaId, clubId } = plantilla
+  const filas = await db
+    .select({
+      id: partidos.id,
+      rival: partidos.rival,
+      competicion: partidos.competicion,
+      fecha: partidos.fecha,
+      hora: sql<string | null>`to_char(${partidos.hora}, 'HH24:MI')`,
+      local: partidos.local,
+      golesFavor: partidos.golesFavor,
+      golesContra: partidos.golesContra,
+      conConvocatoria: sql<boolean>`exists (select 1 from convocados x where x.partido_id = ${partidos.id})`,
+      convocado: convocados.jugadorId,
+      titular: participaciones.titular,
+      minutos: participaciones.minutos,
+    })
+    .from(partidos)
+    .leftJoin(convocados, and(eq(convocados.partidoId, partidos.id), eq(convocados.jugadorId, jid)))
+    .leftJoin(
+      participaciones,
+      and(eq(participaciones.partidoId, partidos.id), eq(participaciones.jugadorId, jid)),
+    )
+    .where(and(eq(partidos.plantillaId, plantillaId), eq(partidos.estado, 'jugado')))
+    .orderBy(desc(partidos.fecha), sql`${partidos.hora} desc nulls last`, desc(partidos.createdAt))
+  const susLesiones = await db
+    .select({ desde: lesiones.desde, alta: lesiones.alta })
+    .from(lesiones)
+    .where(and(eq(lesiones.clubId, clubId), eq(lesiones.jugadorId, jid)))
+  const { calculo } = await calcularDePlantilla(plantillaId)
+  return filas.map(({ conConvocatoria, convocado, titular, ...p }) => ({
+    ...p,
+    situacion: situacionDe(conConvocatoria, convocado !== null, titular),
+    // El día del alta ya está recuperado, como en el resto de la aplicación
+    lesionado: susLesiones.some((l) => l.desde <= p.fecha && (l.alta === null || l.alta > p.fecha)),
+    sancionado: (calculo.antesDe.get(p.id)?.get(jid) ?? 0) > 0,
+  }))
+}
 
 function situacionDe(
   conConvocatoria: boolean,
