@@ -104,16 +104,34 @@ describe('identidad del club', () => {
     expect(pedido('PUT /api/clubes/c1/escudo')).toBe(true)
   })
 
-  it('avisa antes de subir un archivo que no es PNG ni WebP o que es demasiado grande', async () => {
+  it('admite un JPG y recomienda PNG con fondo transparente', async () => {
+    conClub()
+    abrir('/plantillas/p1/mas/configuracion?pestana=club')
+    const s = await seccion()
+    expect(
+      s.getByText(/^PNG, JPG o WebP.*Mejor PNG cuadrado y con fondo transparente/),
+    ).toBeVisible()
+    // userEvent descarta lo que no esté en el «accept» del selector
+    await userEvent.upload(
+      s.getByLabelText('Escudo del club'),
+      new File(['jpg'], 'escudo.jpg', { type: 'image/jpeg' }),
+    )
+    expect(s.getByRole('img', { name: 'Vista previa del escudo nuevo' })).toBeInTheDocument()
+    expect(s.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('avisa antes de subir un archivo que no es PNG, JPG ni WebP o que es demasiado grande', async () => {
     conClub()
     abrir('/plantillas/p1/mas/configuracion?pestana=club')
     const s = await seccion()
     const usuario = userEvent.setup({ applyAccept: false })
     await usuario.upload(
       s.getByLabelText('Escudo del club'),
-      new File(['jpg'], 'escudo.jpg', { type: 'image/jpeg' }),
+      new File(['gif'], 'escudo.gif', { type: 'image/gif' }),
     )
-    expect(s.getByRole('alert')).toHaveTextContent('El escudo tiene que ser una imagen PNG o WebP')
+    expect(s.getByRole('alert')).toHaveTextContent(
+      'El escudo tiene que ser una imagen PNG, JPG o WebP',
+    )
     await usuario.upload(
       s.getByLabelText('Escudo del club'),
       new File([new Uint8Array(3 * 1024 * 1024)], 'enorme.png', { type: 'image/png' }),
