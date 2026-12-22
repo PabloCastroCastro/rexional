@@ -105,6 +105,7 @@ const ficha = (jugadorId: string, nombre: string, dorsal: number): JugadorPlanti
   enDinamica: true,
   procedencia: null,
   cargo: null,
+  capitan: false,
   lesion: null,
 })
 

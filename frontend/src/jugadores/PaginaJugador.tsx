@@ -12,7 +12,7 @@ import { euros, useMultas } from '../multas/datos'
 import { useEstadisticas, useTrayectoriaEstadisticas } from '../partidos/datos'
 import { usePlantillaActiva } from '../plantillas/PlantillaActiva'
 import { useBajaYReactivacion } from './acciones'
-import { MarcaInvitado } from './BuscadorInvitables'
+import { MarcaCapitan, MarcaInvitado } from './BuscadorInvitables'
 import {
   type JugadorPlantilla,
   nombreCompleto,
@@ -109,6 +109,7 @@ export function PaginaJugador() {
     enDinamica: ficha.enDinamica,
     procedencia: ficha.procedencia,
     cargo: ficha.cargo,
+    capitan: ficha.capitan,
     lesion: lesionActual,
   }
   // El cuerpo técnico (GH-359): multas y temporadas, sin partidos, entrenos ni lesiones
@@ -148,7 +149,10 @@ export function PaginaJugador() {
       <div className={estilos.ficha}>
         {tecnico ? <InsigniaTecnico /> : <Dorsal dorsal={jugador.dorsal} />}
         <div className={estilos.texto}>
-          <h1>{nombreCompleto(jugador)}</h1>
+          <h1>
+            {nombreCompleto(jugador)}
+            {jugador.capitan && <MarcaCapitan />}
+          </h1>
           <span className={estilos.secundario}>
             {[
               tecnico

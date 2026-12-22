@@ -59,6 +59,7 @@ export type EnvPlantilla = {
       nombre: string
       temporada: string
       multasActivas: boolean
+      capitanesPaganDoble: boolean
     }
   }
 }
@@ -116,6 +117,7 @@ export const requireRol =
         nombre: plantillas.nombre,
         temporada: plantillas.temporada,
         multasActivas: plantillas.multasActivas,
+        capitanesPaganDoble: plantillas.capitanesPaganDoble,
         rolMembresia: membresias.rol,
         adminClub: adminsClub.usuarioId,
         jugadorId: jugadores.id,
@@ -148,6 +150,7 @@ export const requireRol =
       nombre: fila.nombre,
       temporada: fila.temporada,
       multasActivas: fila.multasActivas,
+      capitanesPaganDoble: fila.capitanesPaganDoble,
     })
     c.set('rol', rolEfectivo)
     c.set('esAdminClub', esAdminClub)

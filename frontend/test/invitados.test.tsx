@@ -24,6 +24,7 @@ const ficha = (
   enDinamica: true,
   procedencia: null,
   cargo: null,
+  capitan: false,
   lesion: null,
   ...extra,
 })
@@ -169,6 +170,7 @@ describe('añadir un invitado', () => {
             tipo: 'invitado',
             enDinamica: false,
             procedencia: 'Juvenil A',
+            capitan: false,
           },
         ],
       })
@@ -199,6 +201,7 @@ describe('convocar a jugadores de otras plantillas', () => {
     tipo: 'propia' as const,
     procedencia: null,
     cargo: null,
+    capitan: false,
     lesion: null,
     convocado: true,
     sancion: null,

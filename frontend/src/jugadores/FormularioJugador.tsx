@@ -70,6 +70,7 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
   const [origen, setOrigen] = useState<'nuevo' | 'club' | 'invitado' | 'federacion'>('nuevo')
   const [tecnico, setTecnico] = useState(editando?.tipo === 'tecnico')
   const [cargo, setCargo] = useState(editando?.cargo ?? '')
+  const [capitan, setCapitan] = useState(editando?.capitan ?? false)
   const [elegido, setElegido] = useState<JugadorClub | null>(null)
   const [invitado, setInvitado] = useState<JugadorInvitable | null>(null)
   // Invitado que no es del club: alta rápida con su procedencia
@@ -98,6 +99,7 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
                 tecnico !== (editando.tipo === 'tecnico') && {
                   tipo: tecnico ? ('tecnico' as const) : ('propia' as const),
                 }),
+              ...(!tecnico && capitan !== editando.capitan && { capitan }),
               ...(nombre.trim() !== editando.nombre && { nombre: nombre.trim() }),
               ...((apellidos.trim() || null) !== editando.apellidos && {
                 apellidos: apellidos.trim() || null,
@@ -429,6 +431,26 @@ function Contenido({ modo, alCerrar }: { modo: ModoFormulario; alCerrar: () => v
             ))}
           </Selector>
         </div>
+      )}
+
+      {editando && !esInvitado && !tecnico && (
+        <label className={estilos.interruptor}>
+          <input
+            type="checkbox"
+            role="switch"
+            aria-checked={capitan}
+            checked={capitan}
+            onChange={(e) => setCapitan(e.target.checked)}
+          />
+          <span>
+            Capitán
+            <span className={estilos.secundario}>
+              {plantilla.multasActivas && plantilla.capitanesPaganDoble
+                ? 'Puede haber varios. En esta plantilla pagan el doble en las multas.'
+                : 'Puede haber varios.'}
+            </span>
+          </span>
+        </label>
       )}
 
       {errores.general && (

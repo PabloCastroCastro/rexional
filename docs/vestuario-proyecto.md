@@ -91,6 +91,7 @@ Este documento recoge todas las decisiones funcionales, técnicas y de organizac
 - Un jugador tiene como máximo una ficha propia por temporada.
 - **Invitados** (ciclo 13): jugadores con ficha propia en otra plantilla del club esa temporada, o de fuera (club asociado, a prueba). Se añaden desde «Añadir jugador», en la pestaña «Invitado», o al convocarlos o importar el acta. Llevan su procedencia y el interruptor «En la dinámica del equipo»: apagado, solo partidos; encendido, también entrenos y multas. Salen aparte, en un apartado «Invitados», y cuentan en las estadísticas de la plantilla marcados con su procedencia.
 - **Cuerpo técnico en la plantilla** (GH-359): entrenadores, delegados y demás, con su cargo y sin dorsal ni posición. Tienen multas como cualquier jugador, pero no salen en los entrenos, las convocatorias ni las estadísticas. Se añaden desde «Añadir», eligiendo «Cuerpo técnico», y van en su propio bloque. Al editar se puede pasar de jugador a cuerpo técnico o al revés, y se conserva lo registrado. Una persona puede serlo en varias plantillas la misma temporada, también si es jugador de otra. No da ningún rol en la app.
+- **Capitanes** (GH-360): uno o varios jugadores con ficha propia, por plantilla y temporada. Se marcan al editar al jugador y llevan una «C» junto al nombre en Plantilla, en su ficha y en la convocatoria (no en el mensaje de WhatsApp).
 - Lista ordenada por dorsal y, a igualdad, por apellidos y nombre (quien no tiene apellidos, por su nombre). En cada jugador se muestra su porcentaje de asistencia y su deuda de multas pendiente (cuando existan esos módulos).
 
 ### 2.3 Entrenamientos y asistencia
@@ -123,6 +124,7 @@ Este documento recoge todas las decisiones funcionales, técnicas y de organizac
 - El motivo y el importe se **copian** en la multa: cambiar el catálogo no altera multas pasadas.
 - Marcar una multa como cobrada (guarda la fecha de pago; una multa está cobrada si y solo si tiene fecha de pago) o deshacerlo. Saldar de una vez todas las multas pendientes de un jugador.
 - Resumen: total pendiente de cobro, total en caja (cobrado) y deuda por jugador ordenada de mayor a menor.
+- **Multas de los capitanes** (GH-360): el entrenador o superior decide en la configuración si pagan el doble (por defecto, no). Entonces, al poner a un capitán una multa del catálogo se propone el doble, y se puede cambiar; en «otro» se queda el importe escrito. No altera las multas ya puestas. Una plantilla nueva toma el valor de la anterior.
 - **Multas opcionales por plantilla**: el entrenador o superior las desactiva cuando no aplican (por ejemplo, en alevines). Desactivadas, no se ven la pestaña Multas ni las deudas y la API no deja cambiar nada; lo que hubiera se conserva y vuelve al reactivarlas. Una plantilla nueva toma el valor de su plantilla anterior.
 - Las multas y la caja son de cada plantilla, así que **se reinician cada temporada**. Las pendientes de una temporada anterior siguen en su plantilla y se pueden consultar y cobrar.
 
@@ -377,6 +379,7 @@ Una categoría del club en una temporada. Es la unidad de trabajo.
 | plantilla_anterior_id | uuid → plantillas | nullable, set null. La misma plantilla en la temporada anterior; del mismo club y de una temporada anterior (validado en el servicio) |
 | creado_por | uuid → user | |
 | multas_activas | boolean | por defecto true; false si la plantilla no usa multas |
+| capitanes_pagan_doble | boolean | por defecto false; true si las multas del catálogo a los capitanes son por el doble (GH-360) |
 | horas_limite_respuesta | smallint | de 0 a 72, por defecto 0: horas antes del inicio de un entreno hasta las que los jugadores pueden responder si van (GH-204) |
 | created_at | timestamptz | |
 
@@ -418,6 +421,7 @@ La participación de un jugador en una plantilla (una temporada).
 | en_dinamica | boolean | por defecto true; siempre true en las propias (check). En un invitado, false si solo viene a los partidos: no sale en los entrenos ni tiene multas, y lo que ya tenía se conserva. En el cuerpo técnico, siempre false (check), aunque sí tiene multas |
 | procedencia | text | nullable, solo en invitados: de dónde viene si no tiene ficha propia en el club esa temporada («Club asociado: X», «A prueba»). Si la tiene, la procedencia es esa plantilla y no se guarda |
 | cargo | text | Obligatorio en el cuerpo técnico y null en el resto (check): «Entrenador», «Delegado»… Solo informa |
+| capitan | boolean | por defecto false; solo en las propias (check). Puede haber varios (GH-360) |
 | created_at | timestamptz | |
 
 ### entrenos

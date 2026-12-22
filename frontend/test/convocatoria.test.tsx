@@ -34,6 +34,7 @@ const jugador = (
   activo,
   tipo: 'propia' as const,
   procedencia: null,
+  capitan: false,
   lesion: null,
   convocado,
   sancion: null,

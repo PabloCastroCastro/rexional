@@ -611,3 +611,90 @@ describe('exportar las multas', () => {
     expect((await pedir('GET', `${senior}/informe.pdf`, 'delegado')).status).toBe(200)
   })
 })
+
+describe('capitanes (GH-360)', () => {
+  const base = () => `/plantillas/${ids.senior}`
+  const editarBrais = (cuerpo: unknown, quien = 'delegado') =>
+    pedir('PATCH', `${base()}/jugadores/${ids.brais}`, quien, cuerpo)
+  const poner = async (cuerpo: Record<string, unknown>) => {
+    const res = await pedir('POST', `${base()}/multas`, 'delegado', {
+      jugadorId: ids.brais,
+      ...cuerpo,
+    })
+    expect(res.status).toBe(201)
+    return (await res.json()) as { id: string; importeCentimos: number }
+  }
+  const delCatalogo = async () => {
+    const m = (await listar()).find((x) => x.importeCentimos > 0) as Motivo
+    return { motivoId: m.id, centimos: m.importeCentimos }
+  }
+
+  it('el delegado marca capitanes, y se ve en la plantilla y en la convocatoria', async () => {
+    expect((await editarBrais({ capitan: true }, 'jugador')).status).toBe(403)
+    expect(await (await editarBrais({ capitan: true })).json()).toMatchObject({ capitan: true })
+    const partido = await (
+      await pedir('POST', `${base()}/partidos`, 'delegado', { rival: 'X', fecha: '2026-11-15' })
+    ).json()
+    const detalle = await (
+      await pedir('GET', `${base()}/partidos/${partido.id}`, 'delegado')
+    ).json()
+    const suya = detalle.jugadores.find((j: { jugadorId: string }) => j.jugadorId === ids.brais)
+    expect(suya).toMatchObject({ capitan: true })
+  })
+
+  it('sin el ajuste, pagan lo mismo; con él, el doble del catálogo', async () => {
+    const { motivoId, centimos } = await delCatalogo()
+    const antes = await poner({ motivoId })
+    expect(antes.importeCentimos).toBe(centimos)
+
+    const permiso = await pedir('PATCH', base(), 'delegado', { capitanesPaganDoble: true })
+    expect(permiso.status).toBe(403)
+    const res = await pedir('PATCH', base(), 'admin', { capitanesPaganDoble: true })
+    expect(await res.json()).toMatchObject({ capitanesPaganDoble: true })
+
+    expect((await poner({ motivoId })).importeCentimos).toBe(centimos * 2)
+    // El importe indicado manda, y el de un motivo libre no se dobla
+    expect((await poner({ motivoId, importeCentimos: 150 })).importeCentimos).toBe(150)
+    expect((await poner({ motivo: 'Otro', importeCentimos: 400 })).importeCentimos).toBe(400)
+
+    // Dejar de ser capitán no cambia las ya puestas
+    await editarBrais({ capitan: false })
+    expect((await poner({ motivoId })).importeCentimos).toBe(centimos)
+    const lista = await (await pedir('GET', `${base()}/multas`, 'delegado')).json()
+    const importe = (id: string) => lista.find((m: { id: string }) => m.id === id)?.importeCentimos
+    expect(importe(antes.id)).toBe(centimos)
+    expect(lista.some((m: { importeCentimos: number }) => m.importeCentimos === centimos * 2)).toBe(
+      true,
+    )
+  })
+
+  it('ni los invitados ni el cuerpo técnico pueden ser capitanes', async () => {
+    for (const alta of [
+      { tecnico: true, nombre: 'Tomás', cargo: 'Entrenador' },
+      { invitado: true, nombre: 'Hugo', procedencia: 'A prueba' },
+    ]) {
+      const { jugadorId } = await (
+        await pedir('POST', `${base()}/jugadores`, 'delegado', alta)
+      ).json()
+      const res = await pedir('PATCH', `${base()}/jugadores/${jugadorId}`, 'delegado', {
+        capitan: true,
+      })
+      expect(res.status).toBe(400)
+    }
+    // Un capitán que pasa al cuerpo técnico deja de serlo
+    await editarBrais({ capitan: true })
+    const res = await editarBrais({ tipo: 'tecnico', cargo: 'Delegado' })
+    expect(await res.json()).toMatchObject({ tipo: 'tecnico', capitan: false })
+  })
+
+  it('la plantilla de la temporada siguiente toma el ajuste de la anterior', async () => {
+    const res = await pedir('POST', '/plantillas', 'admin', {
+      clubId: clubesCreados[0],
+      nombre: 'Senior',
+      categoria: 'sénior',
+      temporada: '2027-28',
+      plantillaAnteriorId: ids.senior,
+    })
+    expect(await res.json()).toMatchObject({ capitanesPaganDoble: true })
+  })
+})

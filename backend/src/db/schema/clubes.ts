@@ -94,6 +94,8 @@ export const plantillas = pgTable(
     ),
     // Las multas no aplican en todas las plantillas (p. ej. en alevines): se pueden desactivar
     multasActivas: boolean('multas_activas').notNull().default(true),
+    // Las multas del catálogo a un capitán se ponen por el doble (GH-360)
+    capitanesPaganDoble: boolean('capitanes_pagan_doble').notNull().default(false),
     // Horas antes del inicio de un entreno hasta las que los jugadores pueden responder si van (GH-204)
     horasLimiteRespuesta: smallint('horas_limite_respuesta').notNull().default(0),
     // Reglas de las sanciones (GH-231): amarillas de cada ciclo (0, sin ciclo) y partidos por una roja
@@ -181,6 +183,8 @@ export const fichas = pgTable(
     procedencia: text('procedencia'),
     // Del cuerpo técnico: «Entrenador», «Delegado»… Solo informa, no da ningún rol en la app
     cargo: text('cargo'),
+    // Puede haber varios capitanes en la plantilla (GH-360)
+    capitan: boolean('capitan').notNull().default(false),
     createdAt: creadoEn(),
   },
   (t) => [
@@ -210,6 +214,7 @@ export const fichas = pgTable(
       'fichas_procedencia_invitado',
       sql`${t.procedencia} IS NULL OR (${t.tipo} = 'invitado' AND ${noVacio(t.procedencia)})`,
     ),
+    check('fichas_capitan_propia', sql`NOT ${t.capitan} OR ${t.tipo} = 'propia'`),
     // El tipo se compara como texto: un valor nuevo de un enum no se puede usar en la misma
     // transacción que lo añade, y las migraciones pendientes se aplican juntas
     check(

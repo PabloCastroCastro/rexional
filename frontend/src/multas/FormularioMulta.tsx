@@ -51,13 +51,33 @@ function Contenido({
   const [fecha, setFecha] = useState(hoy())
   const [errores, setErrores] = useState<Record<string, string>>({})
 
+  // Los capitanes pagan el doble del catálogo si la plantilla lo tiene así (GH-360)
+  const pagaDoble = (id: string) =>
+    plantilla.capitanesPaganDoble &&
+    jugadores.data?.some((j) => j.jugadorId === id && j.capitan) === true
+  const delCatalogo = (id: string) => catalogo.data?.find((m) => m.id === id)
+  const importePara = (jugador: string, centimos: number) =>
+    textoImporte(pagaDoble(jugador) ? centimos * 2 : centimos)
+
   function elegirMotivo(id: string) {
     setMotivoId(id)
     // El importe se rellena con el del catálogo; se puede cambiar
-    const delCatalogo = catalogo.data?.find((m) => m.id === id)
-    if (delCatalogo) setImporte(textoImporte(delCatalogo.importeCentimos))
+    const motivo = delCatalogo(id)
+    if (motivo) setImporte(importePara(jugadorId, motivo.importeCentimos))
     else if (id === OTRO) setImporte('')
   }
+
+  function elegirJugador(id: string) {
+    setJugadorId(id)
+    // Solo cambia el importe si uno paga el doble y el otro no: si no, se queda el escrito a mano
+    const motivo = delCatalogo(motivoId)
+    if (motivo && pagaDoble(id) !== pagaDoble(jugadorId)) {
+      setImporte(importePara(id, motivo.importeCentimos))
+    }
+  }
+
+  const base = delCatalogo(motivoId)?.importeCentimos
+  const esDoble = base !== undefined && pagaDoble(jugadorId) && centimosDe(importe) === base * 2
 
   const poner = useMutation({
     mutationFn: (importeCentimos: number) =>
@@ -133,7 +153,7 @@ function Contenido({
       <Selector
         etiqueta="Jugador"
         value={jugadorId}
-        onChange={(e) => setJugadorId(e.target.value)}
+        onChange={(e) => elegirJugador(e.target.value)}
         error={errores.jugadorId}
       >
         <option value="">Elige el jugador</option>
@@ -183,6 +203,7 @@ function Contenido({
           value={importe}
           onChange={(e) => setImporte(e.target.value)}
           error={errores.importeCentimos}
+          ayuda={esDoble ? 'Doble por capitán' : undefined}
         />
         <Campo
           etiqueta="Fecha"

@@ -28,6 +28,7 @@ const jugador = (jugadorId: string, nombre: string, dorsal: number, titular: boo
   activo: true,
   tipo: 'propia' as const,
   procedencia: null,
+  capitan: false,
   lesion: null,
   convocado: true,
   sancion: null,

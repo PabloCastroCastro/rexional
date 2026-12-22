@@ -391,6 +391,7 @@ describe('jugadores del club', () => {
           enDinamica: true,
           procedencia: null,
           cargo: null,
+          capitan: false,
         },
         {
           plantillaId: ids.seniorAnterior,
@@ -404,6 +405,7 @@ describe('jugadores del club', () => {
           enDinamica: true,
           procedencia: null,
           cargo: null,
+          capitan: false,
         },
       ],
     })

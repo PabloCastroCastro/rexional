@@ -148,6 +148,13 @@
       "when": 1797926343349,
       "tag": "0020_cuerpo_tecnico",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797927419608,
+      "tag": "0021_capitanes",
+      "breakpoints": true
     }
   ]
 }

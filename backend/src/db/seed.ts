@@ -629,6 +629,8 @@ await db.transaction(async (tx) => {
           dorsal,
           posicion,
           activo,
+          // Xoán, capitán del Senior 2026-27 (GH-360)
+          capitan: plantilla === 3 && jugador === 2,
         }
       }),
     )

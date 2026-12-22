@@ -89,6 +89,16 @@ export function BuscadorInvitables({
   )
 }
 
+// La «C» de capitán junto al nombre (GH-360)
+export function MarcaCapitan() {
+  return (
+    <span className={estilos.marcaCapitan} title="Capitán">
+      <span aria-hidden="true">C</span>
+      <span className="solo-lectores"> Capitán</span>
+    </span>
+  )
+}
+
 // Marca de invitado junto al nombre, igual en todas las listas
 export function MarcaInvitado() {
   return <span className={estilos.marcaInvitado}>Invitado</span>

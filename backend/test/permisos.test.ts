@@ -182,6 +182,7 @@ describe('requireRol en /plantillas/:id', () => {
         nombre: 'Senior',
         temporada: '2026-27',
         multasActivas: true,
+        capitanesPaganDoble: false,
       },
     })
   })
