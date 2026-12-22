@@ -8,7 +8,7 @@ import { clubPdf, generarPdf } from './documento.js'
 // por jugador con lo puesto, lo pagado y lo pendiente y, si se pide, cada multa.
 
 // «20 de octubre de 2026»
-const fechaLarga = (fecha: string) =>
+export const fechaLarga = (fecha: string) =>
   new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'UTC' }).format(
     new Date(`${fecha}T00:00:00Z`),
   )
@@ -25,14 +25,14 @@ type JugadorInforme = InformeMultas['jugadores'][number]
 const nombreJugador = (j: Pick<JugadorInforme, 'nombre' | 'apellidos' | 'dorsal'>) =>
   `${j.dorsal ?? '–'} · ${j.apellidos ? `${j.nombre} ${j.apellidos}` : j.nombre}`
 
-const cabecera = (textos: string[], derecha: number[]): TableCell[] =>
+export const cabecera = (textos: string[], derecha: number[]): TableCell[] =>
   textos.map((text, i) => ({
     text,
     style: 'secundario',
     alignment: derecha.includes(i) ? 'right' : 'left',
   }))
 
-const importe = (centimos: number, negrita = false): TableCell => ({
+export const importe = (centimos: number, negrita = false): TableCell => ({
   text: euros(centimos),
   alignment: 'right',
   bold: negrita,
@@ -41,7 +41,7 @@ const importe = (centimos: number, negrita = false): TableCell => ({
 
 // Tablas compactas: una plantilla entera (30-35 jugadores) cabe en la primera página. Línea marcada
 // bajo la cabecera y sobre los totales; finas entre filas.
-const compacta = (conTotal: boolean) => ({
+export const compacta = (conTotal: boolean) => ({
   hLineWidth: (i: number, nodo: { table: { body: unknown[] } }) => {
     const filas = nodo.table.body.length
     if (i === 0 || i === filas) return 0

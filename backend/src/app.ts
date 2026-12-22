@@ -16,6 +16,7 @@ import { rutasEstadisticas, rutasEstadisticasClub } from './rutas/estadisticas.j
 import { rutasExportacion } from './rutas/exportacion.js'
 import { rutasFichaEquipoClub, rutasFichaEquipoPlantilla } from './rutas/fichaEquipo.js'
 import { rutasHistorial } from './rutas/historial.js'
+import { rutasInformeJugador } from './rutas/informeJugador.js'
 import {
   rutasInvitacionesClub,
   rutasInvitacionesPlantilla,
@@ -83,6 +84,7 @@ export function crearApp(dependencias: Partial<Dependencias> = {}) {
   app.route('/', rutasJugadoresClub())
   app.route('/', rutasLesiones())
   app.route('/', rutasHistorial())
+  app.route('/', rutasInformeJugador())
   app.route('/', rutasSanciones())
   app.route('/', rutasFichaEquipoClub())
   app.route('/', rutasFichaEquipoPlantilla())

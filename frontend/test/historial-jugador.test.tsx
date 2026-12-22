@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EntrenoJugador, PartidoJugador } from '../src/jugadores/PaginasHistorial'
 import { abrir, conDatos, json, manejadores, plantilla } from './simulacion'
@@ -178,5 +179,67 @@ describe('historial del jugador', () => {
     expect(filas.map((f) => f.textContent)).toEqual(textos.map((t) => expect.stringContaining(t)))
     const enlace = screen.getByRole('link', { name: /Rival f.*0 a 2, derrota.*sancionado/ })
     expect(enlace).toHaveAttribute('href', '/plantillas/p1/partidos/f')
+  })
+})
+
+describe('informe del jugador en PDF (GH-148)', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(URL, 'createObjectURL')
+    Reflect.deleteProperty(URL, 'revokeObjectURL')
+    vi.restoreAllMocks()
+  })
+
+  it('se descarga desde la ficha; los datos sensibles, solo si se marcan', async () => {
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: vi.fn(() => 'blob:pdf'),
+      configurable: true,
+    })
+    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true })
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    conJugador()
+    const pedidas: string[] = []
+    manejadores['GET /api/plantillas/p1/jugadores/j1/informe.pdf'] = (peticion) => {
+      pedidas.push(new URL(peticion.url).search)
+      return new Response('%PDF-1.7', { headers: { 'content-type': 'application/pdf' } })
+    }
+    abrir('/plantillas/p1/jugadores/j1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Exportar en PDF' }))
+    const hoja = screen.getByRole('dialog', { name: 'Exportar en PDF' })
+    const casilla = within(hoja).getByRole('checkbox', { name: /Incluir lesiones y motivos/ })
+    expect(casilla).not.toBeChecked()
+    await userEvent.click(within(hoja).getByRole('button', { name: 'Descargar PDF' }))
+    await waitFor(() => expect(clic).toHaveBeenCalledTimes(1))
+    expect(clic.mock.contexts[0]).toHaveAttribute(
+      'download',
+      'informe-brais-iglesias-2026-10-14.pdf',
+    )
+    await userEvent.click(casilla)
+    await userEvent.click(within(hoja).getByRole('button', { name: 'Descargar PDF' }))
+    await waitFor(() => expect(clic).toHaveBeenCalledTimes(2))
+    expect(pedidas).toEqual(['', '?sensibles=true'])
+  })
+
+  it('el jugador exporta el suyo, sin los botones de gestión', async () => {
+    conJugador('jugador')
+    abrir('/plantillas/p1/jugadores/j1')
+    expect(await screen.findByRole('button', { name: 'Exportar en PDF' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Dar de baja' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reactivar' })).not.toBeInTheDocument()
+  })
+
+  it('de otro jugador, el rol jugador no puede', async () => {
+    conJugador('jugador')
+    manejadores['GET /api/clubes/c1/jugadores/j2'] = () =>
+      json({ id: 'j2', nombre: 'Zoe', apellidos: null, fichas: [FICHA] })
+    abrir('/plantillas/p1/jugadores/j2')
+    expect(await screen.findByRole('heading', { name: 'Zoe' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Exportar en PDF' })).not.toBeInTheDocument()
+  })
+
+  it('el cuerpo técnico no tiene informe', async () => {
+    conJugador('delegado', { ...FICHA, tipo: 'tecnico', cargo: 'Entrenador', dorsal: null })
+    abrir('/plantillas/p1/jugadores/j1')
+    expect(await screen.findByRole('button', { name: 'Dar de baja' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Exportar en PDF' })).not.toBeInTheDocument()
   })
 })
