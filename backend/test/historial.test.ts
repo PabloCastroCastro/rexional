@@ -248,7 +248,7 @@ describe('informe en PDF (GH-148)', () => {
 
   it('con los datos sensibles, las lesiones y los motivos; la nota, solo para el cuerpo técnico', async () => {
     const t = await texto(await informe(ids.brais, '?sensibles=true'))
-    expect(t).toContain('Justificada : Trabajo')
+    expect(t).toContain('Justificada: Trabajo')
     expect(t).toMatch(/Lesión · Liga 2–1 No convocado – lesionado/)
     expect(t).toContain('10/10/2026 En curso Tobillo')
 
