@@ -821,7 +821,7 @@ Una issue está terminada cuando: cumple sus criterios de aceptación en el ento
 | 11 · Exposición pública | Bastionado, aislamiento, cabeceras, límites y publicación con Tailscale Funnel | v1.6.0, con GH-54, GH-55, GH-56, GH-57, GH-58 y GH-177 (Funnel activo desde el 2026-11-11); la verificación, GH-59, con la v1.14.0 |
 | 12 · Asistente de ejercicios | Claves de API, diagrama táctico del ejercicio y generación de imágenes, animación y PDF en el servidor | pendiente |
 | 13 · Jugadores invitados | Convocar y, si el entrenador quiere, meter en la dinámica del equipo a jugadores de otra plantilla, de un club asociado o a prueba | v1.7.0, con GH-187, GH-188 y GH-189 |
-| 14 · Cambio de temporada | Crear las plantillas de la temporada nueva a partir de las de la anterior | antes de la temporada 2027-28, prevista |
+| 14 · Cambio de temporada | Crear las plantillas de la temporada nueva a partir de las de la anterior | próxima versión, con GH-63 (terminado el 2026-12-22) |
 | 15 · Diseño | Pulido visual de todas las pestañas: Plantilla, Entrenos, Partidos, Multas y Más | v1.12.0, con GH-250 a GH-298 y GH-213 |
 | 16 · Cuerpo técnico, capitanes e historial | El cuerpo técnico en la plantilla, con multas y sin entrenos ni convocatorias; los capitanes, y el historial de entrenos y partidos de cada jugador | v1.13.0, con GH-359, GH-360 y GH-361 |
 
@@ -864,7 +864,7 @@ Fuera de los ciclos, el rediseño de la interfaz salió en la v1.10.0: la ficha 
 | Ciclo 11 · Exposición pública | Publicación con Tailscale Funnel en la Raspberry compartida: bastionado, aislamiento de Vestuario, cabeceras, límites de peticiones por usuario e IP y paso a producción pública (v1.6.0, con GH-54, GH-55, GH-56, GH-57, GH-58 y GH-177, con Funnel activo desde el 2026-11-11; la verificación, GH-59, con la v1.14.0) |
 | Ciclo 12 · Asistente de ejercicios | Claves de API, diagrama táctico del ejercicio y generación de imágenes, animación y PDF en el servidor (pendiente) |
 | Ciclo 13 · Jugadores invitados | Convocar y, si el entrenador quiere, meter en la dinámica del equipo a jugadores de otra plantilla del club (juveniles, equipo B), de un club asociado o a prueba (v1.7.0, con GH-187, GH-188 y GH-189) |
-| Ciclo 14 · Cambio de temporada | Crear las plantillas de la temporada nueva a partir de las de la anterior, copiando jugadores y cuerpo técnico (antes de la temporada 2027-28) |
+| Ciclo 14 · Cambio de temporada | Crear las plantillas de la temporada nueva a partir de las de la anterior, copiando jugadores y cuerpo técnico (terminado el 2026-12-22, con GH-63; sale en la próxima versión) |
 | Ciclo 15 · Diseño | Pulido visual de las pantallas, empezando por Plantilla, Entrenos y Partidos: estados sobre el dorsal, nombres que no se cortan, color solo en lo marcado, barra fija con el progreso, guardado fiable, asistencia por entreno y por mes, horario como resumen, biblioteca de ejercicios por categorías, partidos con marcador y racha, ficha del partido en Previa y Partido, y convocatoria por líneas (v1.12.0) |
 | Ciclo 16 · Cuerpo técnico, capitanes e historial | El cuerpo técnico en la plantilla, con multas y sin entrenos ni convocatorias; los capitanes, y el historial de entrenos y partidos de cada jugador (v1.13.0) |
 
