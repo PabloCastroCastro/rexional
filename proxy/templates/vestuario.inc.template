@@ -84,6 +84,11 @@ location = /index.html {
 
 location ~ ^/(sw\.js|registerSW\.js|manifest\.webmanifest)$ {
     expires -1;
+    # nginx no conoce la extensión del manifest y lo enviaría como application/octet-stream
+    types {
+        application/javascript js;
+        application/manifest+json webmanifest;
+    }
     try_files $uri =404;
 }
 

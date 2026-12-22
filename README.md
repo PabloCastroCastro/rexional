@@ -6,7 +6,7 @@ Aplicación web para gestionar clubes de fútbol amateur desde el móvil, con un
 
 Se instala como PWA desde el navegador, sin tiendas de aplicaciones, y se autoaloja en un servidor propio con software libre y coste cero.
 
-> **Estado:** en fase de diseño. Todavía no hay código; el trabajo está organizado en issues y milestones de GitHub.
+> **Estado:** en producción y accesible desde internet. El trabajo pendiente está organizado en issues y milestones de GitHub.
 
 ## Documentación
 
@@ -28,22 +28,27 @@ Un repositorio con tres proyectos independientes, cada uno con sus dependencias 
 | Backend | `backend/` | Node.js LTS + TypeScript, Hono, Drizzle ORM, Zod, Better Auth y PostgreSQL |
 | Proxy | `proxy/` | nginx: sirve la PWA y redirige `/api` al backend |
 
-El acceso se hace inicialmente por Tailscale. La exposición pública a internet está prevista para el ciclo 11.
+Producción se publica en internet con Tailscale Funnel, sin dominio propio ni puertos abiertos en el router; el entorno de pruebas solo es accesible por Tailscale ([docs/servidor.md](docs/servidor.md)).
 
 ## Hoja de ruta
 
 | Ciclo | Objetivo | Versión |
 |---|---|---|
-| 1 | Base y plantilla | v0.1.0 |
-| 2 | Entrenos | v0.2.0 |
-| 3 | Convocatorias | v0.3.0 |
-| 4 | Multas (paridad con el MVP) | v1.0.0 |
-| 5 | Personalización y temporadas | v1.1.0 |
-| 6 | Estadísticas | v1.2.0 |
-| 7 | Planificación de entrenos | v1.3.0 |
-| 8 | Operación | v1.4.0 |
-| 9 | Roles en uso | v1.5.0 |
-| 10 | Exposición pública | v2.0.0 |
+| 1 a 4 | Plantilla, entrenos, convocatorias y multas | v1.0.0 |
+| 5 | Personalización | v1.1.0 |
+| 6 | Estadísticas | v1.1.0 |
+| 7 | Planificación de entrenos | v1.2.0 |
+| 8 | Operación | v1.2.0 y v1.14.0 |
+| 9 | Exportar y compartir | v1.3.0 a v1.14.0 |
+| 10 | Roles en uso | v1.8.0 |
+| 11 | Exposición pública | v1.6.0 |
+| 12 | Asistente de ejercicios | pendiente |
+| 13 | Jugadores invitados | v1.7.0 |
+| 14 | Cambio de temporada | pendiente, antes de la temporada 2027-28 |
+| 15 | Diseño | v1.12.0 |
+| 16 | Cuerpo técnico, capitanes e historial | v1.13.0 |
+
+El detalle de cada ciclo está en el [documento de proyecto](docs/vestuario-proyecto.md), apartado 10.
 
 El avance de cada ciclo se sigue en los [milestones](https://github.com/PabloCastroCastro/rexional/milestones).
 

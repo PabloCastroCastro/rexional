@@ -64,6 +64,18 @@ for _ in $(seq 1 7); do curl -s -o /dev/null -X POST "http://127.0.0.1:$http/api
 comprobar "el 429 del límite de peticiones" "http://127.0.0.1:$http/api/auth/sign-in/email" -X POST
 comprobar "por HTTPS" "https://127.0.0.1:$https/"
 
+echo "== Tipos de los archivos de la PWA"
+tipo() {
+  local valor
+  valor=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:$http/$1")
+  if [[ "$valor" == "200 $2" ]]; then echo "  bien   $1: $2"; else
+    echo "  MAL    $1: «$valor», se esperaba «200 $2»"
+    fallos=$((fallos + 1))
+  fi
+}
+tipo manifest.webmanifest application/manifest+json
+tipo sw.js application/javascript
+
 echo "== HSTS"
 valor=$(hsts "https://127.0.0.1:$https/")
 if [[ "$valor" == "max-age=86400" ]]; then echo "  bien   por HTTPS: $valor"; else
