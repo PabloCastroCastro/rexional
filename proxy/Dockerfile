@@ -11,7 +11,8 @@ COPY --from=frontend . .
 # npm ci borra cualquier node_modules copiado del host antes de instalar
 RUN --mount=type=cache,target=/root/.npm npm ci && npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30-alpine
+# La de «nginx»: la antigua, «nginxinc», no recibe versiones desde octubre de 2026
+FROM nginx/nginx-unprivileged:1.30-alpine
 # Valores por defecto de las variables de las plantillas; se sobrescriben desde Compose
 ENV BACKEND_URL=http://backend:3000 \
     MAX_SUBIDA=200m
