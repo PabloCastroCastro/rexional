@@ -712,6 +712,153 @@
           "nota"
         ]
       },
+      "EntrenoJugador": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fecha": {
+            "type": "string",
+            "example": "2026-10-13"
+          },
+          "hora": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "20:00"
+          },
+          "horaFin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "21:30"
+          },
+          "conLista": {
+            "type": "boolean",
+            "description": "false si no se ha pasado lista"
+          },
+          "estado": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "asiste",
+              "justificada",
+              "falta",
+              null
+            ],
+            "description": "null si no está registrado: no cuenta como falta"
+          },
+          "motivo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "De una falta justificada"
+          }
+        },
+        "required": [
+          "id",
+          "fecha",
+          "hora",
+          "horaFin",
+          "conLista",
+          "estado",
+          "motivo"
+        ]
+      },
+      "PartidoJugador": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rival": {
+            "type": "string"
+          },
+          "competicion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha": {
+            "type": "string",
+            "example": "2026-10-18"
+          },
+          "hora": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "17:00"
+          },
+          "local": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "golesFavor": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "golesContra": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "situacion": {
+            "type": "string",
+            "enum": [
+              "titular",
+              "suplente",
+              "convocado",
+              "no_convocado",
+              "sin_convocatoria"
+            ],
+            "description": "«convocado» si no consta como titular ni suplente; «sin_convocatoria» si el partido no tiene convocados"
+          },
+          "minutos": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "De los titulares y suplentes; 0 si no jugó"
+          },
+          "lesionado": {
+            "type": "boolean",
+            "description": "Estaba lesionado ese día"
+          },
+          "sancionado": {
+            "type": "boolean",
+            "description": "Tenía una sanción por cumplir ese partido"
+          }
+        },
+        "required": [
+          "id",
+          "rival",
+          "competicion",
+          "fecha",
+          "hora",
+          "local",
+          "golesFavor",
+          "golesContra",
+          "situacion",
+          "minutos",
+          "lesionado",
+          "sancionado"
+        ]
+      },
       "SancionesPlantilla": {
         "type": "object",
         "properties": {
@@ -6370,6 +6517,154 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LesionesJugador"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plantillas/{id}/jugadores/{jid}/entrenos": {
+      "get": {
+        "tags": [
+          "Jugadores"
+        ],
+        "summary": "Entrenos del jugador",
+        "description": "Los entrenos pasados de la plantilla, del más reciente al más antiguo, con lo que consta del jugador (el de hoy, cuando ya se ha pasado lista). De los invitados solo para partidos, únicamente los entrenos en los que están registrados. El rol jugador solo puede ver los suyos.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "jid",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entrenos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EntrenoJugador"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plantillas/{id}/jugadores/{jid}/partidos": {
+      "get": {
+        "tags": [
+          "Jugadores"
+        ],
+        "summary": "Partidos del jugador",
+        "description": "Los partidos jugados de la plantilla, del más reciente al más antiguo, con la situación del jugador en cada uno y si entonces estaba lesionado o sancionado. El rol jugador solo puede ver los suyos.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "jid",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Partidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartidoJugador"
+                  }
                 }
               }
             }

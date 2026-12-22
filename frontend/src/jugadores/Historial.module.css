@@ -1,0 +1,140 @@
+/* Historial de entrenos y partidos de un jugador (GH-361) */
+.pagina {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-4);
+}
+
+.volver {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--espacio-1);
+  min-height: var(--altura-tactil);
+  color: var(--color-acento);
+  font-weight: var(--peso-medio);
+  text-decoration: none;
+}
+
+.resumen,
+.secundario {
+  margin: 0;
+  color: var(--color-texto-suave);
+  font-size: var(--texto-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.mes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-1);
+}
+
+.lista {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: var(--espacio-1) 0 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radio-l);
+  background: var(--color-superficie);
+  box-shadow: var(--sombra-1);
+  list-style: none;
+}
+
+.lista > li + li {
+  border-top: 1px solid var(--color-borde);
+}
+
+.fila {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  min-width: 0;
+  min-height: var(--altura-tactil);
+  padding: var(--espacio-2) var(--espacio-4);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.fila:hover {
+  background: var(--color-superficie-alterna);
+}
+
+.texto {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.texto strong {
+  font-weight: var(--peso-fuerte);
+}
+
+.estado {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--espacio-1);
+  color: var(--color-texto-suave);
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-medio);
+}
+
+.estado[data-estado="asiste"] {
+  color: var(--color-exito);
+}
+
+.estado[data-estado="justificada"] {
+  color: var(--color-aviso);
+}
+
+.estado[data-estado="falta"] {
+  color: var(--color-peligro);
+}
+
+.situacion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--espacio-2);
+  color: var(--color-texto-suave);
+  font-size: var(--texto-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.situacion [data-situacion="titular"] {
+  color: var(--color-exito);
+  font-weight: var(--peso-medio);
+}
+
+.situacion [data-situacion="suplente"],
+.situacion [data-situacion="convocado"] {
+  color: var(--color-texto);
+  font-weight: var(--peso-medio);
+}
+
+.baja {
+  color: var(--color-aviso);
+  font-weight: var(--peso-medio);
+}
+
+.marcador {
+  flex: none;
+  font-family: var(--fuente-titulos);
+  font-size: var(--texto-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.marcador[data-tipo="victoria"] {
+  color: var(--color-victoria);
+}
+
+.marcador[data-tipo="empate"] {
+  color: var(--color-empate);
+}
+
+.marcador[data-tipo="derrota"] {
+  color: var(--color-derrota);
+}

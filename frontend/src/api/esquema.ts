@@ -2003,6 +2003,144 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/plantillas/{id}/jugadores/{jid}/entrenos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entrenos del jugador
+         * @description Los entrenos pasados de la plantilla, del más reciente al más antiguo, con lo que consta del jugador (el de hoy, cuando ya se ha pasado lista). De los invitados solo para partidos, únicamente los entrenos en los que están registrados. El rol jugador solo puede ver los suyos.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    jid: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Entrenos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EntrenoJugador"][];
+                    };
+                };
+                /** @description Sin sesión */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Sin permiso */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plantillas/{id}/jugadores/{jid}/partidos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Partidos del jugador
+         * @description Los partidos jugados de la plantilla, del más reciente al más antiguo, con la situación del jugador en cada uno y si entonces estaba lesionado o sancionado. El rol jugador solo puede ver los suyos.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    jid: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Partidos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartidoJugador"][];
+                    };
+                };
+                /** @description Sin sesión */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Sin permiso */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plantillas/{id}/sanciones": {
         parameters: {
             query?: never;
@@ -9754,6 +9892,49 @@ export interface components {
             alta: string | null;
             /** @description Solo para el cuerpo técnico */
             nota: string | null;
+        };
+        EntrenoJugador: {
+            /** Format: uuid */
+            id: string;
+            /** @example 2026-10-13 */
+            fecha: string;
+            /** @example 20:00 */
+            hora: string | null;
+            /** @example 21:30 */
+            horaFin: string | null;
+            /** @description false si no se ha pasado lista */
+            conLista: boolean;
+            /**
+             * @description null si no está registrado: no cuenta como falta
+             * @enum {string|null}
+             */
+            estado: "asiste" | "justificada" | "falta" | null;
+            /** @description De una falta justificada */
+            motivo: string | null;
+        };
+        PartidoJugador: {
+            /** Format: uuid */
+            id: string;
+            rival: string;
+            competicion: string | null;
+            /** @example 2026-10-18 */
+            fecha: string;
+            /** @example 17:00 */
+            hora: string | null;
+            local: boolean | null;
+            golesFavor: number | null;
+            golesContra: number | null;
+            /**
+             * @description «convocado» si no consta como titular ni suplente; «sin_convocatoria» si el partido no tiene convocados
+             * @enum {string}
+             */
+            situacion: "titular" | "suplente" | "convocado" | "no_convocado" | "sin_convocatoria";
+            /** @description De los titulares y suplentes; 0 si no jugó */
+            minutos: number | null;
+            /** @description Estaba lesionado ese día */
+            lesionado: boolean;
+            /** @description Tenía una sanción por cumplir ese partido */
+            sancionado: boolean;
         };
         SancionesPlantilla: {
             /** @description Solo los que tienen alguna sanción o están apercibidos */
